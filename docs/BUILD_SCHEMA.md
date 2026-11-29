@@ -432,3 +432,19 @@ Monday: enter last week's views, clicks and revenue. Pick the top 3 and bottom 3
   identical shareable URL `?s=demo&r=5`), the share card generates on desktop
   and phone, Keep-going continues into Endless, Copy link and the Share→copy
   fallback both work, no console errors. 65 tests total, ~144 kB gzip.
+- **Phase 5 — Analytics: complete.** `analytics/events.ts` is the typed event
+  catalog (all Section 7 events + `REQUIRED_PROPS`); `analytics/track.ts` is a
+  thin `track()` over it with a pluggable provider (local ring buffer always,
+  console in dev; Plausible/Umami/PostHog swap in later), anonymous session +
+  visitor identity, acquisition capture on first load (utm/seed/device/
+  orientation/language/referrer-host, no personal data), and a CONSENT GATE that
+  buffers events until granted where required (region heuristic now; the Phase 6
+  CMP banner is authoritative). Boot events fire in `main.ts` (page_view,
+  seed_link_open, return_visit, game_loaded); the controller emits tap_play,
+  round_start/round_end (with decision_ms, near_miss), run_end, retry_tap and
+  share_click. Ad/rewarded/clip/ad-free events are declared now, wired in their
+  phases. 6 analytics unit tests. Verified in headless Chromium: a full session
+  emits the expected ordered sequence with correct props, and in an EEA timezone
+  nothing dispatches before consent (events buffer, then flush on grant). 71
+  tests total, ~145 kB gzip. An opt-in `?debug` hook exposes the ring buffer for
+  QA; it is off by default in production.

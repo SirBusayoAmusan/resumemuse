@@ -20,6 +20,7 @@ import { createHaptics, HAPTIC, type Haptics } from '../haptics';
 import { PreferencesStore } from '../settings/preferences';
 import { buildShuffleUrl } from '../share/link';
 import { copyLink, shareRun } from '../share/share';
+import { track } from '../analytics/track';
 import { CONFIG } from '../config';
 import {
   guess,
@@ -57,6 +58,9 @@ export class GameController {
   private state: GameState;
   private resolveSelect: ((slot: number) => void) | null = null;
   private disposed = false;
+  private runStartMs = 0;
+  private runRounds = 0;
+  private decisionStartMs = 0;
 
   constructor(
     container: HTMLElement,
@@ -68,17 +72,28 @@ export class GameController {
     this.mascot = new Mascot(this.stage.scene, { reducedMotion });
     this.hud = createHud(container);
     this.gameover = createGameOverOverlay(container, {
-      onShare: (info, canvas) =>
-        shareRun({
+      onShare: async (info, canvas) => {
+        const outcome = await shareRun({
           url: info.url,
           title: info.title,
           text: `${info.title}: I reached a streak of ${String(info.streak)}. Can you beat this exact shuffle?`,
           canvas,
-        }),
-      onCopy: (info) => copyLink(info.url),
+        });
+        track('share_click', { method: outcome.method, streak: info.streak });
+        return outcome;
+      },
+      onCopy: async (info) => {
+        const ok = await copyLink(info.url);
+        track('share_click', { method: 'copy', streak: info.streak });
+        return ok;
+      },
     });
     this.keepGoingOverlay = createKeepGoingOverlay(container, {
-      onCopy: () => copyLink(this.shuffleUrl(this.state.startRound)),
+      onCopy: async () => {
+        const ok = await copyLink(this.shuffleUrl(this.state.startRound));
+        track('share_click', { method: 'copy', streak: this.state.streak });
+        return ok;
+      },
     });
     this.settings = createSettings(container, this.prefs);
     this.synth = createSynth(this.prefs);
@@ -124,10 +139,23 @@ export class GameController {
   private async run(): Promise<void> {
     this.hud.update(this.state);
     for (;;) {
+      track('tap_play', { mode: this.state.mode, seed: this.state.seed });
+      this.runStartMs = performance.now();
+      this.runRounds = 0;
+
       await this.playUntilGameOver();
       if (this.disposed) return;
+
+      track('run_end', {
+        best_streak: this.state.bestStreak,
+        rounds: this.runRounds,
+        duration_s: Math.round((performance.now() - this.runStartMs) / 1000),
+        mode: this.state.mode,
+      });
+
       this.mascot.setState('encouraging');
       const round = this.state.round;
+      const shownAt = performance.now();
       await this.gameover.show({
         title: CONFIG.title,
         streak: this.state.streak,
@@ -138,6 +166,8 @@ export class GameController {
         nearMiss: this.state.lastGuess?.nearMiss ?? false,
       });
       if (this.disposed) return;
+      track('retry_tap', { after_round: round, latency_ms: Math.round(performance.now() - shownAt) });
+
       this.state = retry(this.state);
       saveBestStreak(this.state.bestStreak);
       this.hud.update(this.state);
@@ -170,12 +200,20 @@ export class GameController {
 
   private async playRound(): Promise<boolean> {
     const round = this.state.current;
+    this.runRounds++;
     this.cups.resetToRound(round.cups);
     this.reframe();
     this.hud.update(this.state);
     this.hud.setPrompt('Watch the cups…');
     this.controls.setEnabled(false);
     this.mascot.setState('watching');
+
+    track('round_start', {
+      round: round.round,
+      cups: round.cups,
+      swaps: round.steps.length,
+      swap_sec: round.steps[0]?.durationSec ?? 0,
+    });
 
     // Intro: show the ball, then cover it.
     this.cups.showBallAtSlot(round.ballStart);
@@ -205,6 +243,7 @@ export class GameController {
     // Await the player's guess.
     this.hud.setPrompt('Where’s the ball? Tap a cup.');
     this.controls.setEnabled(true);
+    this.decisionStartMs = performance.now();
     const slot = await this.awaitSelection();
     this.controls.setEnabled(false);
     if (this.disposed) return false;
@@ -214,6 +253,13 @@ export class GameController {
     saveBestStreak(this.state.bestStreak);
     const correct = this.state.lastGuess?.correct ?? false;
     const ballSlot = this.state.current.ballFinal;
+
+    track('round_end', {
+      round: round.round,
+      correct,
+      decision_ms: Math.round(performance.now() - this.decisionStartMs),
+      near_miss: this.state.lastGuess?.nearMiss ?? false,
+    });
 
     if (correct) {
       this.mascot.setState('cheering');
