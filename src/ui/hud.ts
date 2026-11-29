@@ -3,6 +3,7 @@
  * prompt. DOM overlay (Section 4 "plain DOM overlay, keep it tiny"). The richer
  * mascot bubbles arrive in Phase 3.
  */
+import { levelForRound } from '../game/difficulty';
 import type { GameState } from '../game/state';
 
 export interface Hud {
@@ -16,6 +17,7 @@ export function createHud(container: HTMLElement): Hud {
   root.className = 'hud';
   root.innerHTML = `
     <div class="hud-top">
+      <div class="hud-stat"><span class="hud-label">Level</span><span class="hud-level">1</span></div>
       <div class="hud-stat"><span class="hud-label">Round</span><span class="hud-round">1</span></div>
       <div class="hud-stat hud-streak-wrap"><span class="hud-streak">0</span><span class="hud-label">streak</span></div>
       <div class="hud-stat"><span class="hud-label">Best</span><span class="hud-best">0</span></div>
@@ -24,6 +26,7 @@ export function createHud(container: HTMLElement): Hud {
   `;
   container.appendChild(root);
 
+  const levelEl = root.querySelector<HTMLElement>('.hud-level');
   const roundEl = root.querySelector<HTMLElement>('.hud-round');
   const streakEl = root.querySelector<HTMLElement>('.hud-streak');
   const bestEl = root.querySelector<HTMLElement>('.hud-best');
@@ -33,6 +36,7 @@ export function createHud(container: HTMLElement): Hud {
 
   return {
     update(state) {
+      if (levelEl) levelEl.textContent = String(levelForRound(state.round));
       if (roundEl) roundEl.textContent = String(state.round);
       if (bestEl) bestEl.textContent = String(state.bestStreak);
       if (streakEl) {

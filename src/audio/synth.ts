@@ -16,8 +16,22 @@ export interface Synth {
   correct(streak: number): void;
   /** Gentle, non-harsh "not this time" tone. */
   wrong(): void;
+  /** Ready/Set/Go lead-in cue. */
+  countdown(kind: 'beat' | 'go'): void;
+  /** Soft click as the decision timer runs low. */
+  tick(): void;
+  /** Start/stop the ambient background music. */
+  setMusic(on: boolean): void;
   dispose(): void;
 }
+
+// Warm, slow chord progression (A minor-ish) for the ambient bed.
+const MUSIC_CHORDS: number[][] = [
+  [220.0, 277.18, 329.63],
+  [196.0, 246.94, 293.66],
+  [174.61, 220.0, 261.63],
+  [164.81, 207.65, 246.94],
+];
 
 type AudioCtor = typeof AudioContext;
 
@@ -49,8 +63,58 @@ export function createSynth(prefs: PreferencesStore): Synth {
     return ctx;
   };
 
+  let musicGain: GainNode | null = null;
+  let musicTimer: number | null = null;
+  let chordIndex = 0;
+
+  const playChord = (c: AudioContext): void => {
+    if (!musicGain) return;
+    const now = c.currentTime;
+    const freqs = MUSIC_CHORDS[chordIndex % MUSIC_CHORDS.length] ?? MUSIC_CHORDS[0] ?? [];
+    for (const f of freqs) {
+      const osc = c.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = f;
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.5, now + 0.9);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 2.9);
+      osc.connect(g).connect(musicGain);
+      osc.start(now);
+      osc.stop(now + 3);
+    }
+    chordIndex++;
+  };
+
+  const startMusic = (): void => {
+    const c = ensure();
+    if (!c || !prefs.get().music) return;
+    if (!musicGain) {
+      musicGain = c.createGain();
+      musicGain.gain.value = 0.08;
+      musicGain.connect(c.destination);
+    } else {
+      musicGain.gain.setTargetAtTime(0.08, c.currentTime, 0.4);
+    }
+    if (musicTimer !== null) return;
+    playChord(c);
+    musicTimer = window.setInterval(() => {
+      const cc = ensure();
+      if (cc) playChord(cc);
+    }, 3000);
+  };
+
+  const stopMusic = (): void => {
+    if (musicTimer !== null) {
+      window.clearInterval(musicTimer);
+      musicTimer = null;
+    }
+    if (musicGain && ctx) musicGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.5);
+  };
+
   const unlock = (): void => {
     ensure();
+    if (prefs.get().music) startMusic();
   };
   window.addEventListener('pointerdown', unlock);
   window.addEventListener('keydown', unlock);
@@ -131,9 +195,20 @@ export function createSynth(prefs: PreferencesStore): Synth {
     wrong() {
       tone({ freq: 300, type: 'sine', duration: 0.32, gain: 0.11, slideTo: 150 });
     },
+    countdown(kind) {
+      tone({ freq: kind === 'go' ? 659.25 : 440, type: 'sine', duration: 0.15, gain: 0.13 });
+    },
+    tick() {
+      tone({ freq: 880, type: 'sine', duration: 0.045, gain: 0.07 });
+    },
+    setMusic(on) {
+      if (on) startMusic();
+      else stopMusic();
+    },
     dispose() {
       window.removeEventListener('pointerdown', unlock);
       window.removeEventListener('keydown', unlock);
+      stopMusic();
       if (ctx) void ctx.close();
       ctx = null;
       master = null;

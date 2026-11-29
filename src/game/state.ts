@@ -73,7 +73,8 @@ export function guess(state: GameState, position: number): GameState {
 
   const ball = state.current.ballFinal;
   const correct = position === ball;
-  const nearMiss = !correct && Math.abs(position - ball) === 1;
+  // position < 0 is a timeout (no pick) — not a near miss.
+  const nearMiss = !correct && position >= 0 && Math.abs(position - ball) === 1;
   const result: GuessResult = { position, correct, nearMiss };
 
   if (correct) {

@@ -12,6 +12,8 @@ import { createGameOverOverlay, type GameOverOverlay } from '../ui/gameover';
 import { createKeepGoingOverlay, type KeepGoingOverlay } from '../ui/keepgoing';
 import { createSettings, type SettingsUI } from '../ui/settings';
 import { createConsent, type Consent } from '../ui/consent';
+import { createCountdown, createGuessTimer, type Countdown, type GuessTimer } from '../ui/roundCues';
+import { decisionSecondsForRound, levelForRound } from './difficulty';
 import type { AdFreeUI } from '../monetization/adfreeUI';
 import { frameCups } from '../render/camera';
 import { CUP, CupsView } from '../render/cups';
@@ -19,7 +21,7 @@ import { Mascot } from '../render/mascot';
 import { createStage, type Stage } from '../render/scene';
 import { createSynth, type Synth } from '../audio/synth';
 import { createHaptics, HAPTIC, type Haptics } from '../haptics';
-import { PreferencesStore } from '../settings/preferences';
+import { PreferencesStore, hexToNumber } from '../settings/preferences';
 import { buildShuffleUrl } from '../share/link';
 import { copyLink, shareRun } from '../share/share';
 import { analytics, track } from '../analytics/track';
@@ -75,6 +77,9 @@ export class GameController {
   private activeRound: ShuffleRound | null = null;
   private replayUsedThisRound = false;
   private adFreeUI: AdFreeUI | null = null;
+  private readonly countdown: Countdown;
+  private readonly guessTimer: GuessTimer;
+  private prevLevel = 0;
 
   constructor(
     container: HTMLElement,
@@ -82,7 +87,12 @@ export class GameController {
   ) {
     this.stage = createStage(container);
     const reducedMotion = (): boolean => this.prefs.get().reducedMotion;
-    this.cups = new CupsView(this.stage.scene, { reducedMotion });
+    this.cups = new CupsView(this.stage.scene, {
+      reducedMotion,
+      cupColor: () => hexToNumber(this.prefs.get().cupColor),
+    });
+    // Recolour cups live when the player changes the colour.
+    this.unsub.push(this.prefs.subscribe((p) => this.cups.setCupColor(hexToNumber(p.cupColor))));
     this.mascot = new Mascot(this.stage.scene, { reducedMotion });
     this.hud = createHud(container);
     this.gameover = createGameOverOverlay(container, {
@@ -116,7 +126,10 @@ export class GameController {
     });
     this.settings = createSettings(container, this.prefs);
     this.synth = createSynth(this.prefs);
+    this.unsub.push(this.prefs.subscribe((p) => this.synth.setMusic(p.music)));
     this.haptics = createHaptics(this.prefs);
+    this.countdown = createCountdown(container);
+    this.guessTimer = createGuessTimer(container, { onTick: () => this.synth.tick() });
 
     // Ads: provider chosen by build target (portal SDK vs fake Noop).
     this.adProvider = createAdProvider(container);
@@ -156,6 +169,7 @@ export class GameController {
       const resolve = this.resolveSelect;
       this.resolveSelect = null;
       if (resolve) {
+        this.guessTimer.stop();
         this.haptics.buzz(HAPTIC.select);
         resolve(slot);
       }
@@ -168,6 +182,7 @@ export class GameController {
       this.stage.onFrame((dt) => {
         this.tween.update(dt);
         this.mascot.update(dt);
+        this.guessTimer.update(dt);
       }),
     );
     this.unsub.push(this.stage.onResize(() => this.reframe()));
@@ -346,6 +361,7 @@ export class GameController {
   /** Re-run the current shuffle in slow motion, then hand control back. */
   private async replayShuffle(round: ShuffleRound): Promise<void> {
     this.controls.setEnabled(false);
+    this.guessTimer.stop(); // pause the decision clock during the replay
     this.hud.setPrompt('Slow-mo replay…');
     this.cups.resetToRound(round.cups);
     this.cups.showBallAtSlot(round.ballStart);
@@ -368,9 +384,11 @@ export class GameController {
       this.synth.thock();
     }
     if (this.disposed || this.activeRound !== round) return;
-    this.hud.setPrompt('Where’s the ball? Tap a cup.');
+    this.hud.setPrompt('Where’s the ball? Decide!');
     this.controls.setEnabled(true);
     this.decisionStartMs = performance.now();
+    // Fresh decision time after the replay (they earned it).
+    this.guessTimer.start(decisionSecondsForRound(round.round), () => this.timeoutGuess());
   }
 
   private async playRound(): Promise<boolean> {
@@ -390,6 +408,10 @@ export class GameController {
       swaps: round.steps.length,
       swap_sec: round.steps[0]?.durationSec ?? 0,
     });
+
+    // "Level N" (on a new level) then "Ready? Set…" lead-in.
+    await this.leadIn(round.round);
+    if (this.disposed) return false;
 
     // Intro: show the ball, then cover it.
     this.cups.showBallAtSlot(round.ballStart);
@@ -416,18 +438,20 @@ export class GameController {
     }
     if (this.disposed) return false;
 
-    // Await the player's guess.
-    this.hud.setPrompt('Where’s the ball? Tap a cup.');
+    // Await the player's guess — against a shrinking decision timer.
+    this.hud.setPrompt('Where’s the ball? Decide!');
     this.controls.setEnabled(true);
     this.decisionStartMs = performance.now();
     this.activeRound = round;
     this.replayUsedThisRound = false;
     this.offerSlowMoReplay(round.round);
-    const slot = await this.awaitSelection();
+    const slot = await this.awaitGuess(decisionSecondsForRound(round.round));
+    this.guessTimer.stop();
     this.controls.setEnabled(false);
     this.hideReplayButton();
     this.activeRound = null;
     if (this.disposed) return false;
+    const timedOut = slot < 0;
 
     // Apply + reveal.
     this.state = guess(this.state, slot);
@@ -455,23 +479,42 @@ export class GameController {
 
     this.cups.showBallAtSlot(ballSlot);
     const lifts: Array<Promise<void>> = [this.cups.liftSlot(ballSlot, this.tween)];
-    if (slot !== ballSlot) lifts.push(this.cups.liftSlot(slot, this.tween));
+    if (slot >= 0 && slot !== ballSlot) lifts.push(this.cups.liftSlot(slot, this.tween));
     await Promise.all(lifts);
 
     this.hud.update(this.state);
-    this.hud.setPrompt(correct ? 'Got it!' : 'It was here.');
+    this.hud.setPrompt(correct ? 'Got it!' : timedOut ? "Time's up!" : 'It was here.');
     await this.tween.wait(correct ? 0.5 : 0.8);
 
     const drops: Array<Promise<void>> = [this.cups.dropSlot(ballSlot, this.tween)];
-    if (slot !== ballSlot) drops.push(this.cups.dropSlot(slot, this.tween));
+    if (slot >= 0 && slot !== ballSlot) drops.push(this.cups.dropSlot(slot, this.tween));
     await Promise.all(drops);
     this.cups.hideBall();
     return correct;
   }
 
-  private awaitSelection(): Promise<number> {
+  /** Await a pick, or resolve -1 if the decision timer expires. */
+  private awaitGuess(seconds: number): Promise<number> {
     return new Promise<number>((resolve) => {
       this.resolveSelect = resolve;
+      this.guessTimer.start(seconds, () => this.timeoutGuess());
+    });
+  }
+
+  private timeoutGuess(): void {
+    const resolve = this.resolveSelect;
+    this.resolveSelect = null;
+    resolve?.(-1);
+  }
+
+  private async leadIn(roundNum: number): Promise<void> {
+    const level = levelForRound(roundNum);
+    const steps: string[] = [];
+    if (level !== this.prevLevel) steps.push(`Level ${String(level)}`);
+    this.prevLevel = level;
+    steps.push('Ready?', 'Set…');
+    await this.countdown.run(steps, 430, (i) => {
+      this.synth.countdown(i === steps.length - 1 ? 'go' : 'beat');
     });
   }
 
@@ -506,6 +549,8 @@ export class GameController {
     this.settings.dispose();
     this.consent.dispose();
     this.adFreeUI?.dispose();
+    this.countdown.dispose();
+    this.guessTimer.dispose();
     this.replayBtn.remove();
     this.synth.dispose();
     this.mascot.dispose();

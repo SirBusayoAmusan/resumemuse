@@ -23,15 +23,34 @@ export const DIFFICULTY = {
   swapSecondsBase: 0.9,
   swapSecondsDecay: 0.93,
   swapSecondsMin: 0.18,
-  /** Pattern unlocks. Adjacent is always available. */
-  crossFromRound: 3,
-  rotateFromRound: 6,
+  /** Pattern unlocks. Adjacent is always available; cross + rotate come early
+   * so the shuffle mixes directions instead of reading as straight lanes. */
+  crossFromRound: 2,
+  rotateFromRound: 5,
   /** Juice / misdirection unlocks. */
   fakeOutFromRound: 10,
   stressorsFromRound: 12,
   /** Chance a non-final swap carries a fake-out, once enabled. */
   fakeOutProbability: 0.35,
+  /** Rounds per level (for the "Level N" progression). */
+  roundsPerLevel: 5,
+  /** Decision timer: seconds = max(min, base - round*step). Floored at 5s. */
+  decisionBase: 12,
+  decisionStep: 0.5,
+  decisionMin: 5,
 } as const;
+
+/** Which level a round belongs to (1-based). */
+export function levelForRound(round: number): number {
+  assertValidRound(round);
+  return Math.floor((round - 1) / DIFFICULTY.roundsPerLevel) + 1;
+}
+
+/** Seconds the player gets to decide after the shuffle — shrinks, floored at 5s. */
+export function decisionSecondsForRound(round: number): number {
+  assertValidRound(round);
+  return Math.max(DIFFICULTY.decisionMin, DIFFICULTY.decisionBase - round * DIFFICULTY.decisionStep);
+}
 
 export interface RoundDifficulty {
   round: number;

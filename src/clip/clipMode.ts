@@ -86,7 +86,7 @@ export class ClipController {
     this.ctx = ctx;
 
     const full = (): boolean => false;
-    this.cups = new CupsView(this.stage.scene, { reducedMotion: full });
+    this.cups = new CupsView(this.stage.scene, { reducedMotion: full, cupColor: () => 0xc65d3b });
     this.mascot = new Mascot(this.stage.scene, { reducedMotion: full });
 
     this.unsub.push(

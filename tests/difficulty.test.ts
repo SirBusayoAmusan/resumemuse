@@ -4,8 +4,10 @@ import {
   allowedPatterns,
   assertValidRound,
   cupsForRound,
+  decisionSecondsForRound,
   difficultyForRound,
   fakeOutsEnabled,
+  levelForRound,
   swapCountForRound,
   swapSecondsForRound,
   visualStressorsEnabled,
@@ -68,14 +70,13 @@ describe('swapSecondsForRound', () => {
 });
 
 describe('pattern + stressor unlocks', () => {
-  it('adjacent only before round 3', () => {
+  it('adjacent only on round 1', () => {
     expect(allowedPatterns(1)).toEqual(['adjacent']);
-    expect(allowedPatterns(2)).toEqual(['adjacent']);
   });
-  it('adds cross from round 3, rotate from round 6', () => {
-    expect(allowedPatterns(3)).toContain('cross');
-    expect(allowedPatterns(3)).not.toContain('rotate');
-    expect(allowedPatterns(5)).not.toContain('rotate');
+  it('adds cross from round 2, rotate from round 5', () => {
+    expect(allowedPatterns(2)).toEqual(['adjacent', 'cross']);
+    expect(allowedPatterns(4)).not.toContain('rotate');
+    expect(allowedPatterns(5)).toContain('rotate');
     expect(allowedPatterns(6)).toEqual(['adjacent', 'cross', 'rotate']);
   });
   it('fake-outs from round 10', () => {
@@ -85,6 +86,26 @@ describe('pattern + stressor unlocks', () => {
   it('visual stressors from round 12', () => {
     expect(visualStressorsEnabled(11)).toBe(false);
     expect(visualStressorsEnabled(12)).toBe(true);
+  });
+});
+
+describe('levels and decision timer', () => {
+  it('groups rounds into levels of 5', () => {
+    expect(levelForRound(1)).toBe(1);
+    expect(levelForRound(5)).toBe(1);
+    expect(levelForRound(6)).toBe(2);
+    expect(levelForRound(11)).toBe(3);
+  });
+  it('decision time shrinks with round and never below 5s', () => {
+    expect(decisionSecondsForRound(1)).toBeCloseTo(11.5, 5);
+    let prev = Infinity;
+    for (let r = 1; r <= 40; r++) {
+      const s = decisionSecondsForRound(r);
+      expect(s).toBeGreaterThanOrEqual(5);
+      expect(s).toBeLessThanOrEqual(prev);
+      prev = s;
+    }
+    expect(decisionSecondsForRound(40)).toBe(5);
   });
 });
 

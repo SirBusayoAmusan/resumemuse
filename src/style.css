@@ -12,7 +12,7 @@ body {
   padding: 0;
   height: 100%;
   overflow: hidden;
-  background: #1b1033;
+  background: #241309;
   font-family:
     system-ui,
     -apple-system,
@@ -43,7 +43,7 @@ body {
   inset: 0;
   pointer-events: none;
   user-select: none;
-  color: #efe9ff;
+  color: #f5e8d8;
 }
 
 .hud-top {
@@ -102,9 +102,88 @@ body {
   border-radius: 999px;
   font-size: 15px;
   text-align: center;
-  background: rgba(20, 10, 40, 0.55);
+  background: rgba(30, 17, 8, 0.55);
   backdrop-filter: blur(6px);
   max-width: min(90vw, 420px);
+}
+
+/* Lead-in banner (Level N / Ready / Set). */
+.cue-banner {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: clamp(40px, 11vw, 88px);
+  font-weight: 800;
+  color: #ffd166;
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  user-select: none;
+  z-index: 8;
+}
+
+.cue-banner.hidden {
+  display: none;
+}
+
+.cue-banner.pop {
+  animation: cuePop 0.42s ease;
+}
+
+@keyframes cuePop {
+  0% { transform: translate(-50%, -50%) scale(0.6); opacity: 0; }
+  40% { transform: translate(-50%, -50%) scale(1.12); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
+
+/* Decision timer. */
+.guess-timer {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 92px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 7;
+  pointer-events: none;
+}
+
+.guess-timer.hidden {
+  display: none;
+}
+
+.guess-timer-bar {
+  width: min(52vw, 260px);
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.guess-timer-fill {
+  height: 100%;
+  width: 100%;
+  background: #8fe3a0;
+  transition: background-color 0.2s ease;
+}
+
+.guess-timer-fill.low {
+  background: #ff6b5e;
+}
+
+.guess-timer-num {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f5e8d8;
+  min-width: 16px;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cue-banner.pop {
+    animation: none;
+  }
 }
 
 /* --- Overlays --- */
@@ -115,7 +194,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(10, 6, 24, 0.6);
+  background: rgba(16, 9, 4, 0.6);
   backdrop-filter: blur(4px);
   z-index: 10;
 }
@@ -131,8 +210,8 @@ body {
   padding: 28px 24px;
   border-radius: 20px;
   text-align: center;
-  color: #efe9ff;
-  background: linear-gradient(180deg, #2c1b57, #1d1142);
+  color: #f5e8d8;
+  background: linear-gradient(180deg, #3a2416, #221308);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
 }
 
@@ -175,7 +254,7 @@ body {
   font: inherit;
   font-weight: 700;
   font-size: 17px;
-  color: #241147;
+  color: #2a1708;
   background: #ffd166;
   padding: 14px 28px;
   border-radius: 999px;
@@ -204,7 +283,7 @@ body {
   font: inherit;
   font-weight: 600;
   font-size: 15px;
-  color: #efe9ff;
+  color: #f5e8d8;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.16);
   padding: 11px 18px;
@@ -251,12 +330,12 @@ body {
   padding: 6px;
   font: inherit;
   font-size: 13px;
-  color: rgba(231, 222, 253, 0.6);
+  color: rgba(243, 231, 214, 0.6);
   text-decoration: underline;
 }
 
 .go-adfree:hover {
-  color: #efe9ff;
+  color: #f5e8d8;
 }
 
 .go-adfree.hidden {
@@ -297,7 +376,7 @@ body {
   font: inherit;
   font-weight: 700;
   font-size: 15px;
-  color: #241147;
+  color: #2a1708;
   background: linear-gradient(180deg, #8fe3b0, #57c98a);
   border: none;
   padding: 12px 18px;
@@ -352,7 +431,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(8, 5, 20, 0.82);
+  background: rgba(14, 8, 3, 0.82);
   backdrop-filter: blur(4px);
 }
 
@@ -361,13 +440,13 @@ body {
   padding: 26px 22px;
   border-radius: 18px;
   text-align: center;
-  color: #efe9ff;
+  color: #f5e8d8;
   background: repeating-linear-gradient(
     45deg,
-    #2a2340,
-    #2a2340 14px,
-    #312a4a 14px,
-    #312a4a 28px
+    #281b0f,
+    #281b0f 14px,
+    #342514 14px,
+    #342514 28px
   );
   box-shadow: 0 16px 44px rgba(0, 0, 0, 0.5);
 }
@@ -409,8 +488,8 @@ body {
   width: min(94vw, 480px);
   padding: 16px 18px;
   border-radius: 16px;
-  color: #efe9ff;
-  background: rgba(28, 17, 56, 0.97);
+  color: #f5e8d8;
+  background: rgba(42, 24, 12, 0.97);
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
   z-index: 30;
 }
@@ -465,7 +544,7 @@ body {
 
 .clip-controls {
   width: min(94vw, 460px);
-  color: #efe9ff;
+  color: #f5e8d8;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -495,7 +574,7 @@ body {
   font-size: 14px;
   text-transform: none;
   letter-spacing: normal;
-  color: #efe9ff;
+  color: #f5e8d8;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 8px;
@@ -534,12 +613,12 @@ body {
 }
 
 .legal-links a {
-  color: rgba(231, 222, 253, 0.55);
+  color: rgba(243, 231, 214, 0.55);
   text-decoration: none;
 }
 
 .legal-links a:hover {
-  color: #efe9ff;
+  color: #f5e8d8;
 }
 
 /* --- Settings cluster --- */
@@ -564,8 +643,8 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #efe9ff;
-  background: rgba(20, 10, 40, 0.55);
+  color: #f5e8d8;
+  background: rgba(30, 17, 8, 0.55);
   backdrop-filter: blur(6px);
   transition: filter 0.15s ease, transform 0.08s ease;
 }
@@ -595,8 +674,8 @@ body {
   width: 220px;
   padding: 8px;
   border-radius: 14px;
-  color: #efe9ff;
-  background: rgba(28, 17, 56, 0.96);
+  color: #f5e8d8;
+  background: rgba(42, 24, 12, 0.96);
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.4);
 }
 
@@ -623,6 +702,38 @@ body {
   height: 20px;
   accent-color: #ffd166;
   cursor: pointer;
+}
+
+.setting-colors {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.swatches {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.swatch.selected {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px #ffd166;
+}
+
+.swatch:focus-visible {
+  outline: 3px solid #ffd166;
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

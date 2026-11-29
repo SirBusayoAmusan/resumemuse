@@ -9,9 +9,31 @@ export interface Preferences {
   muted: boolean;
   haptics: boolean;
   reducedMotion: boolean;
+  /** Background music on/off (separate from the SFX mute). */
+  music: boolean;
+  /** Chosen cup colour as a hex string, e.g. '#c65d3b'. */
+  cupColor: string;
 }
 
 const STORAGE_KEY = 'cupshuffle.prefs';
+
+/** Warm cup colour presets offered in settings. First is the default. */
+export const CUP_COLORS: Array<{ id: string; name: string; hex: string }> = [
+  { id: 'terracotta', name: 'Terracotta', hex: '#c65d3b' },
+  { id: 'copper', name: 'Copper', hex: '#b87333' },
+  { id: 'crimson', name: 'Crimson', hex: '#b5342b' },
+  { id: 'mustard', name: 'Mustard', hex: '#d49a1e' },
+  { id: 'sand', name: 'Sand', hex: '#d8b48a' },
+  { id: 'teal', name: 'Teal', hex: '#2f8f83' },
+];
+
+const DEFAULT_CUP_COLOR = '#c65d3b';
+
+/** Parse a '#rrggbb' string to a three.js-friendly numeric colour. */
+export function hexToNumber(hex: string): number {
+  const n = Number.parseInt(hex.replace('#', ''), 16);
+  return Number.isFinite(n) ? n : 0xc65d3b;
+}
 
 export function systemReducedMotion(): boolean {
   return (
@@ -25,6 +47,8 @@ function loadPreferences(): Preferences {
     muted: false,
     haptics: true,
     reducedMotion: systemReducedMotion(),
+    music: true,
+    cupColor: DEFAULT_CUP_COLOR,
   };
   try {
     if (typeof localStorage === 'undefined') return defaults;
@@ -36,6 +60,8 @@ function loadPreferences(): Preferences {
       haptics: typeof parsed.haptics === 'boolean' ? parsed.haptics : defaults.haptics,
       reducedMotion:
         typeof parsed.reducedMotion === 'boolean' ? parsed.reducedMotion : defaults.reducedMotion,
+      music: typeof parsed.music === 'boolean' ? parsed.music : defaults.music,
+      cupColor: typeof parsed.cupColor === 'string' ? parsed.cupColor : defaults.cupColor,
     };
   } catch {
     return defaults;

@@ -56,17 +56,17 @@ export function createStage(container: HTMLElement, options: StageOptions = {}):
   container.appendChild(renderer.domElement);
 
   const scene = new Scene();
-  scene.background = new Color(0x1b1033);
+  scene.background = new Color(0x241309); // warm espresso backdrop
 
   const camera = new PerspectiveCamera(45, 1, 0.1, 100);
   camera.position.set(0, 4, 8);
   camera.lookAt(0, 0, 0);
 
-  // Soft, warm key light + cool ambient fill for readable depth.
-  const ambient = new AmbientLight(0xb9a7ff, 0.75);
-  const key = new DirectionalLight(0xfff3e0, 1.5);
-  key.position.set(3, 8, 6);
-  const rim = new DirectionalLight(0x8f7bff, 0.6);
+  // Warm key light from above + soft amber fill for a cosy, readable stage.
+  const ambient = new AmbientLight(0xffd9ad, 0.62);
+  const key = new DirectionalLight(0xfff1dc, 1.65);
+  key.position.set(3, 9, 6);
+  const rim = new DirectionalLight(0xff9a52, 0.5);
   rim.position.set(-5, 4, -4);
   scene.add(ambient, key, rim);
 

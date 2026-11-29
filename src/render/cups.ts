@@ -1,18 +1,22 @@
 /**
- * Procedural cups, ball and table (Section 4 — procedural geometry only, no
- * asset downloads) plus the swap / lift / fake-out animations driven by the
- * engine's output. Positions are tracked by SLOT so a tap maps cleanly back to
- * the slot the player chose.
+ * Procedural cups, ball and table (procedural geometry only, no asset
+ * downloads) plus the swap / lift / fake-out animations. The cup is a
+ * lathe-turned shell (rounded dome + base lip) rather than a plain cone, with a
+ * player-chosen warm colour. Swaps mix "over the top" and "around the side"
+ * paths so the shuffle doesn't read as straight lanes. Positions are tracked by
+ * SLOT so a tap maps cleanly back to the slot the player chose.
  */
 import {
   Color,
   CylinderGeometry,
   Group,
+  LatheGeometry,
   Mesh,
   MeshStandardMaterial,
   Raycaster,
   SphereGeometry,
   Vector2,
+  type BufferGeometry,
   type PerspectiveCamera,
   type Scene,
 } from 'three';
@@ -20,25 +24,44 @@ import { easeInOutBack, easeInOutCubic, type Tweener } from '../animation/tween'
 import type { SwapMove } from '../game/shuffle';
 
 export const CUP = {
-  height: 1.15,
-  radiusBottom: 0.5,
-  radiusTop: 0.32,
-  spacing: 1.5,
+  height: 1.21,
+  radiusBottom: 0.56,
+  radiusTop: 0.34,
+  spacing: 1.55,
   liftReveal: 1.5,
   liftFakeOut: 0.6,
-  swapArcZ: 0.7,
-  swapArcY: 0.35,
+  swapArcZ: 0.72,
+  swapArcY: 0.38,
 } as const;
 
 export const BALL_RADIUS = 0.2;
-const CUP_REST_Y = CUP.height / 2;
-const BASE_EMISSIVE = 0x140a2b;
-const HOVER_EMISSIVE = 0x4a3aa0;
+const CUP_REST_Y = 0; // lathe origin is the base, which sits on the table
+const BASE_EMISSIVE = 0x160d04;
+const HOVER_EMISSIVE = 0x5a3a12;
+
+/** Lathe profile (x = radius, y = height) — a shell-game cup, open at the base. */
+function cupProfile(): Vector2[] {
+  return [
+    new Vector2(0.56, 0.0),
+    new Vector2(0.56, 0.05),
+    new Vector2(0.52, 0.09),
+    new Vector2(0.49, 0.2),
+    new Vector2(0.45, 0.55),
+    new Vector2(0.4, 0.85),
+    new Vector2(0.37, 1.0),
+    new Vector2(0.34, 1.08),
+    new Vector2(0.28, 1.14),
+    new Vector2(0.17, 1.18),
+    new Vector2(0.06, 1.2),
+    new Vector2(0.0, 1.21),
+  ];
+}
 
 export class CupsView {
   readonly group = new Group();
   private cups: Mesh[] = [];
   private materials: MeshStandardMaterial[] = [];
+  private geometry: BufferGeometry | null = null;
   /** cupSlot[cupId] = the slot that cup currently occupies. */
   private cupSlot: number[] = [];
   private cupCount = 0;
@@ -48,22 +71,23 @@ export class CupsView {
 
   constructor(
     private readonly scene: Scene,
-    private readonly opts: { reducedMotion: () => boolean },
+    private readonly opts: { reducedMotion: () => boolean; cupColor: () => number },
   ) {
     const table = new Mesh(
-      new CylinderGeometry(7.5, 7.5, 0.3, 64),
-      new MeshStandardMaterial({ color: 0x2a1a4a, roughness: 0.85, metalness: 0.05 }),
+      new CylinderGeometry(8, 8.4, 0.4, 72),
+      new MeshStandardMaterial({ color: 0x5c3a22, roughness: 0.92, metalness: 0.04 }),
     );
-    table.position.y = -0.15;
+    table.position.y = -0.2;
     this.scene.add(table);
 
     this.ball = new Mesh(
       new SphereGeometry(BALL_RADIUS, 32, 24),
       new MeshStandardMaterial({
-        color: 0xffb020,
-        emissive: new Color(0x7a4b00),
-        emissiveIntensity: 0.4,
-        roughness: 0.35,
+        color: 0xffc23a,
+        emissive: new Color(0x5a3c00),
+        emissiveIntensity: 0.45,
+        roughness: 0.3,
+        metalness: 0.2,
       }),
     );
     this.ball.visible = false;
@@ -80,25 +104,24 @@ export class CupsView {
   }
 
   private build(cupCount: number): void {
-    for (const cup of this.cups) {
-      this.group.remove(cup);
-      cup.geometry.dispose();
-    }
+    for (const cup of this.cups) this.group.remove(cup);
     for (const mat of this.materials) mat.dispose();
+    this.geometry?.dispose();
     this.cups = [];
     this.materials = [];
     this.cupSlot = [];
 
-    const geometry = new CylinderGeometry(CUP.radiusTop, CUP.radiusBottom, CUP.height, 40);
+    this.geometry = new LatheGeometry(cupProfile(), 48);
+    const color = this.opts.cupColor();
     for (let i = 0; i < cupCount; i++) {
       const material = new MeshStandardMaterial({
-        color: 0x6c5ce7,
+        color,
         emissive: new Color(BASE_EMISSIVE),
         emissiveIntensity: 1,
-        roughness: 0.45,
-        metalness: 0.1,
+        roughness: 0.38,
+        metalness: 0.14,
       });
-      const cup = new Mesh(geometry, material);
+      const cup = new Mesh(this.geometry, material);
       cup.position.set(this.slotX(i, cupCount), CUP_REST_Y, 0);
       this.cups.push(cup);
       this.materials.push(material);
@@ -106,6 +129,11 @@ export class CupsView {
       this.group.add(cup);
     }
     this.cupCount = cupCount;
+  }
+
+  /** Recolour all cups live (player's colour choice). */
+  setCupColor(color: number): void {
+    for (const mat of this.materials) mat.color.set(color);
   }
 
   private slotX(slot: number, cupCount = this.cupCount): number {
@@ -172,7 +200,7 @@ export class CupsView {
     });
   }
 
-  /** A half-lift feint during a swap (Section 3.4 fake-out). */
+  /** A half-lift feint during a swap (fake-out). */
   fakeOutSlot(slot: number, tween: Tweener, duration: number): Promise<void> {
     const cup = this.cupAt(this.indexAtSlot(slot));
     const peak = CUP.liftFakeOut * (this.opts.reducedMotion() ? 0.5 : 1);
@@ -188,7 +216,12 @@ export class CupsView {
     });
   }
 
-  /** Animate a move, routing each cup through its own z-lane (never overlap). */
+  /**
+   * Animate a move. Each cup takes a distinct path — some arc OVER the top
+   * (high lift, centre lane), some swing AROUND the side (z lane, low lift) —
+   * so paths read as varied, not straight, and never overlap. Deterministic
+   * from the slot indices so recorded clips reproduce.
+   */
   swap(move: SwapMove, duration: number, tween: Tweener): Promise<void> {
     if (move.kind === 'rotate') {
       const [p0, p1, p2] = move.positions;
@@ -205,14 +238,17 @@ export class CupsView {
               [p1, p0],
             ];
       const lanes = [1, -1, 1.8];
-      const moves = order.map(([fromSlot, toSlot], i) => {
-        const cupId = this.indexAtSlot(fromSlot);
-        return { cupId, fromSlot, toSlot, lane: lanes[i] as number };
-      });
-      // Reassign slots before tweening so indexAtSlot stays consistent.
+      const moves = order.map(([fromSlot, toSlot], i) => ({
+        cupId: this.indexAtSlot(fromSlot),
+        fromSlot,
+        toSlot,
+        lane: lanes[i] as number,
+      }));
       for (const m of moves) this.cupSlot[m.cupId] = m.toSlot;
       return Promise.all(
-        moves.map((m) => this.arc(m.cupId, m.fromSlot, m.toSlot, m.lane, duration, tween)),
+        moves.map((m, i) =>
+          this.arc(m.cupId, m.fromSlot, m.toSlot, m.lane, i === 0 ? 'over' : 'around', duration, tween),
+        ),
       ).then(() => undefined);
     }
 
@@ -221,9 +257,11 @@ export class CupsView {
     const cupB = this.indexAtSlot(b);
     this.cupSlot[cupA] = b;
     this.cupSlot[cupB] = a;
+    // Alternate which cup goes over the top, deterministically.
+    const aOver = (a + b) % 2 === 0;
     return Promise.all([
-      this.arc(cupA, a, b, 1, duration, tween),
-      this.arc(cupB, b, a, -1, duration, tween),
+      this.arc(cupA, a, b, 1, aOver ? 'over' : 'around', duration, tween),
+      this.arc(cupB, b, a, -1, aOver ? 'around' : 'over', duration, tween),
     ]).then(() => undefined);
   }
 
@@ -232,14 +270,20 @@ export class CupsView {
     fromSlot: number,
     toSlot: number,
     lane: number,
+    style: 'over' | 'around',
     duration: number,
     tween: Tweener,
   ): Promise<void> {
     const cup = this.cupAt(cupId);
     const fromX = this.slotX(fromSlot);
     const toX = this.slotX(toSlot);
-    const laneZ = lane * CUP.swapArcZ * this.motionScale;
-    const liftY = CUP.swapArcY * this.motionScale;
+    const span = Math.abs(toSlot - fromSlot);
+    const ms = this.motionScale;
+
+    // "over" arcs high with little sideways lane; "around" swings out in z.
+    const laneZ = (style === 'over' ? 0.18 : 1) * lane * CUP.swapArcZ * (0.8 + span * 0.12) * ms;
+    const liftY = (style === 'over' ? 2.1 : 0.8) * CUP.swapArcY * ms;
+
     return tween.add({
       duration,
       ease: easeInOutBack,
@@ -283,11 +327,9 @@ export class CupsView {
   }
 
   dispose(): void {
-    for (const cup of this.cups) {
-      this.group.remove(cup);
-      cup.geometry.dispose();
-    }
+    for (const cup of this.cups) this.group.remove(cup);
     for (const mat of this.materials) mat.dispose();
+    this.geometry?.dispose();
     this.scene.remove(this.group);
     this.scene.remove(this.ball);
     this.ball.geometry.dispose();

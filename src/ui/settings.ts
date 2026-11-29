@@ -3,7 +3,7 @@
  * haptics and reduced-motion toggles. Inline SVG icons — no external images.
  * Bound two-way to the PreferencesStore so every surface stays consistent.
  */
-import type { PreferencesStore } from '../settings/preferences';
+import { CUP_COLORS, type PreferencesStore } from '../settings/preferences';
 
 export interface SettingsUI {
   dispose(): void;
@@ -21,8 +21,18 @@ export function createSettings(container: HTMLElement, prefs: PreferencesStore):
     <button class="icon-btn gear-btn" type="button" aria-label="Settings" aria-expanded="false">${GEAR}</button>
     <div class="settings-panel hidden" role="menu">
       <label class="setting-row"><span>Sound</span><input type="checkbox" class="opt-sound" /></label>
+      <label class="setting-row"><span>Music</span><input type="checkbox" class="opt-music" /></label>
       <label class="setting-row"><span>Haptics</span><input type="checkbox" class="opt-haptics" /></label>
       <label class="setting-row"><span>Reduced motion</span><input type="checkbox" class="opt-motion" /></label>
+      <div class="setting-row setting-colors">
+        <span>Cup colour</span>
+        <div class="swatches">
+          ${CUP_COLORS.map(
+            (c) =>
+              `<button class="swatch" type="button" data-hex="${c.hex}" title="${c.name}" aria-label="${c.name}" style="background:${c.hex}"></button>`,
+          ).join('')}
+        </div>
+      </div>
     </div>
   `;
   container.appendChild(root);
@@ -31,8 +41,10 @@ export function createSettings(container: HTMLElement, prefs: PreferencesStore):
   const gearBtn = root.querySelector<HTMLButtonElement>('.gear-btn');
   const panel = root.querySelector<HTMLElement>('.settings-panel');
   const optSound = root.querySelector<HTMLInputElement>('.opt-sound');
+  const optMusic = root.querySelector<HTMLInputElement>('.opt-music');
   const optHaptics = root.querySelector<HTMLInputElement>('.opt-haptics');
   const optMotion = root.querySelector<HTMLInputElement>('.opt-motion');
+  const swatches = Array.from(root.querySelectorAll<HTMLButtonElement>('.swatch'));
 
   const render = (): void => {
     const p = prefs.get();
@@ -42,8 +54,12 @@ export function createSettings(container: HTMLElement, prefs: PreferencesStore):
       muteBtn.setAttribute('aria-label', p.muted ? 'Unmute sound' : 'Mute sound');
     }
     if (optSound) optSound.checked = !p.muted;
+    if (optMusic) optMusic.checked = p.music;
     if (optHaptics) optHaptics.checked = p.haptics;
     if (optMotion) optMotion.checked = p.reducedMotion;
+    for (const sw of swatches) {
+      sw.classList.toggle('selected', sw.dataset.hex === p.cupColor);
+    }
   };
 
   const togglePanel = (open?: boolean): void => {
@@ -56,8 +72,13 @@ export function createSettings(container: HTMLElement, prefs: PreferencesStore):
   const onMute = (): void => prefs.toggle('muted');
   const onGear = (): void => togglePanel();
   const onSound = (): void => prefs.set({ muted: !(optSound?.checked ?? true) });
+  const onMusic = (): void => prefs.set({ music: optMusic?.checked ?? true });
   const onHaptics = (): void => prefs.set({ haptics: optHaptics?.checked ?? true });
   const onMotion = (): void => prefs.set({ reducedMotion: optMotion?.checked ?? false });
+  const onSwatch = (e: MouseEvent): void => {
+    const hex = (e.currentTarget as HTMLElement).dataset.hex;
+    if (hex) prefs.set({ cupColor: hex });
+  };
   const onDocClick = (e: MouseEvent): void => {
     if (!root.contains(e.target as Node)) togglePanel(false);
   };
@@ -65,8 +86,10 @@ export function createSettings(container: HTMLElement, prefs: PreferencesStore):
   muteBtn?.addEventListener('click', onMute);
   gearBtn?.addEventListener('click', onGear);
   optSound?.addEventListener('change', onSound);
+  optMusic?.addEventListener('change', onMusic);
   optHaptics?.addEventListener('change', onHaptics);
   optMotion?.addEventListener('change', onMotion);
+  for (const sw of swatches) sw.addEventListener('click', onSwatch);
   document.addEventListener('click', onDocClick);
 
   const unsubscribe = prefs.subscribe(render);
