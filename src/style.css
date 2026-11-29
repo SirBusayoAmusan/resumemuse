@@ -37,18 +37,166 @@ body {
   height: 100%;
 }
 
-.boot-badge {
+/* --- HUD --- */
+.hud {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 12px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 6px 14px;
-  border-radius: 999px;
-  font-size: 13px;
-  letter-spacing: 0.02em;
-  color: #e7defd;
-  background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(6px);
+  inset: 0;
   pointer-events: none;
   user-select: none;
+  color: #efe9ff;
+}
+
+.hud-top {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 28px;
+  align-items: flex-end;
+}
+
+.hud-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.1;
+}
+
+.hud-label {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+
+.hud-round,
+.hud-best {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.hud-streak-wrap .hud-streak {
+  font-size: 40px;
+  font-weight: 800;
+  color: #ffd166;
+  transition: transform 0.08s ease;
+}
+
+.hud-streak.pop {
+  animation: streakPop 0.32s ease;
+}
+
+@keyframes streakPop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+
+.hud-prompt {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 24px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-size: 15px;
+  text-align: center;
+  background: rgba(20, 10, 40, 0.55);
+  backdrop-filter: blur(6px);
+  max-width: min(90vw, 420px);
+}
+
+/* --- Overlays --- */
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(10, 6, 24, 0.6);
+  backdrop-filter: blur(4px);
+  z-index: 10;
+}
+
+.overlay.hidden {
+  display: none;
+}
+
+.overlay-card {
+  width: min(92vw, 360px);
+  padding: 28px 24px;
+  border-radius: 20px;
+  text-align: center;
+  color: #efe9ff;
+  background: linear-gradient(180deg, #2c1b57, #1d1142);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+
+.go-title {
+  margin: 0 0 6px;
+  font-size: 28px;
+}
+
+.go-sub {
+  margin: 0 0 18px;
+  font-size: 15px;
+  opacity: 0.8;
+}
+
+.go-stats {
+  display: flex;
+  justify-content: center;
+  gap: 36px;
+  margin-bottom: 22px;
+}
+
+.go-big {
+  display: block;
+  font-size: 34px;
+  font-weight: 800;
+  color: #ffd166;
+}
+
+.go-cap {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+
+.btn-primary {
+  appearance: none;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  font-size: 17px;
+  color: #241147;
+  background: #ffd166;
+  padding: 14px 28px;
+  border-radius: 999px;
+  min-width: 160px;
+  min-height: 48px; /* comfortable tap target */
+  transition: transform 0.08s ease, filter 0.15s ease;
+}
+
+.btn-primary:hover {
+  filter: brightness(1.05);
+}
+
+.btn-primary:active {
+  transform: scale(0.97);
+}
+
+.btn-primary:focus-visible {
+  outline: 3px solid #fff3c4;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-streak.pop {
+    animation: none;
+  }
 }

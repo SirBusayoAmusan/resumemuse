@@ -1,84 +1,116 @@
 /**
- * Phase 0 scene: a blank, responsive three.js stage.
- *
- * Responsibilities kept here are deliberately minimal — just enough to prove
- * the renderer resizes correctly in portrait and landscape and respects the
- * device pixel ratio. Cups, ball, mascot and camera framing arrive in later
- * phases (Section 9, Phase 2+).
+ * The stage: renderer, scene, lights, camera and a single render loop that
+ * fans out to registered per-frame callbacks (e.g. the tweener). Resize and
+ * orientation changes notify subscribers so the camera can reframe.
  */
 import {
-  Clock,
+  ACESFilmicToneMapping,
+  AmbientLight,
   Color,
+  DirectionalLight,
   PerspectiveCamera,
   Scene,
   WebGLRenderer,
 } from 'three';
 
+export type Orientation = 'portrait' | 'landscape';
+
+export interface Viewport {
+  width: number;
+  height: number;
+  aspect: number;
+  orientation: Orientation;
+}
+
 export interface Stage {
   readonly scene: Scene;
   readonly camera: PerspectiveCamera;
   readonly renderer: WebGLRenderer;
-  /** Call to tear down listeners and the animation loop (e.g. HMR / tests). */
+  viewport(): Viewport;
+  /** Register a per-frame callback; returns an unsubscribe function. */
+  onFrame(cb: (dt: number) => void): () => void;
+  /** Register a resize/orientation callback; returns an unsubscribe function. */
+  onResize(cb: (v: Viewport) => void): () => void;
   dispose(): void;
 }
 
-/** Orientation helper — later phases adapt camera framing on this. */
-export function currentOrientation(
-  width: number,
-  height: number,
-): 'portrait' | 'landscape' {
+export function orientationOf(width: number, height: number): Orientation {
   return height >= width ? 'portrait' : 'landscape';
 }
 
-/**
- * Create the stage and mount its canvas into `container`.
- * Starts a render loop immediately; `dispose()` stops it.
- */
 export function createStage(container: HTMLElement): Stage {
-  const renderer = new WebGLRenderer({ antialias: true, alpha: false });
-  // Cap DPR so high-density phones don't tank the frame budget (Section 4).
+  const renderer = new WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-
-  const scene = new Scene();
-  scene.background = new Color(0x1b1033); // calm deep-violet "table" backdrop
-
-  const camera = new PerspectiveCamera(50, 1, 0.1, 100);
-  camera.position.set(0, 2.2, 5);
-  camera.lookAt(0, 0, 0);
-
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
   container.appendChild(renderer.domElement);
 
+  const scene = new Scene();
+  scene.background = new Color(0x1b1033);
+
+  const camera = new PerspectiveCamera(45, 1, 0.1, 100);
+  camera.position.set(0, 4, 8);
+  camera.lookAt(0, 0, 0);
+
+  // Soft, warm key light + cool ambient fill for readable depth.
+  const ambient = new AmbientLight(0xb9a7ff, 0.75);
+  const key = new DirectionalLight(0xfff3e0, 1.5);
+  key.position.set(3, 8, 6);
+  const rim = new DirectionalLight(0x8f7bff, 0.6);
+  rim.position.set(-5, 4, -4);
+  scene.add(ambient, key, rim);
+
+  const frameCbs = new Set<(dt: number) => void>();
+  const resizeCbs = new Set<(v: Viewport) => void>();
+
+  const viewport = (): Viewport => {
+    const width = container.clientWidth || window.innerWidth;
+    const height = container.clientHeight || window.innerHeight;
+    return { width, height, aspect: width / height, orientation: orientationOf(width, height) };
+  };
+
   const resize = (): void => {
-    const w = container.clientWidth || window.innerWidth;
-    const h = container.clientHeight || window.innerHeight;
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
+    const v = viewport();
+    renderer.setSize(v.width, v.height, false);
+    camera.aspect = v.aspect;
     camera.updateProjectionMatrix();
+    for (const cb of resizeCbs) cb(v);
   };
 
   resize();
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', resize);
 
-  const clock = new Clock();
-  let frame = 0;
-
-  const tick = (): void => {
-    frame = requestAnimationFrame(tick);
-    // Keep the clock advancing so later animation code can rely on delta time.
-    clock.getDelta();
+  let last = performance.now();
+  let raf = 0;
+  const tick = (now: number): void => {
+    raf = requestAnimationFrame(tick);
+    const dt = Math.min(0.05, (now - last) / 1000); // clamp to avoid huge jumps
+    last = now;
+    for (const cb of frameCbs) cb(dt);
     renderer.render(scene, camera);
   };
-  tick();
+  raf = requestAnimationFrame(tick);
 
   return {
     scene,
     camera,
     renderer,
-    dispose(): void {
-      cancelAnimationFrame(frame);
+    viewport,
+    onFrame(cb) {
+      frameCbs.add(cb);
+      return () => frameCbs.delete(cb);
+    },
+    onResize(cb) {
+      resizeCbs.add(cb);
+      return () => resizeCbs.delete(cb);
+    },
+    dispose() {
+      cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
       window.removeEventListener('orientationchange', resize);
+      frameCbs.clear();
+      resizeCbs.clear();
       renderer.dispose();
       renderer.domElement.remove();
     },

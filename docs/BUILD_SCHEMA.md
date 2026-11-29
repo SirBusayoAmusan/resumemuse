@@ -395,3 +395,15 @@ Monday: enter last week's views, clicks and revenue. Pick the top 3 and bottom 3
   ball-tracking vs an independent label simulation, difficulty limits, pattern
   gating, fake-out fairness, state transitions. The engine is not yet wired into
   the scene — that happens in Phase 2.
+- **Phase 2 — Playable core in 3D: complete.** Procedural cups/ball/table
+  (`render/cups.ts`), responsive camera framing for portrait + landscape
+  (`render/camera.ts`), a small own tween utility with eased swap arcs in
+  distinct z-lanes (`animation/tween.ts`), one input abstraction over
+  touch/mouse/keyboard (`input/controls.ts`), HUD (`ui/hud.ts`) and an instant
+  retry game-over overlay (`ui/gameover.ts`). `game/controller.ts` choreographs
+  each round from the Phase 1 engine: intro reveal → shuffle (fake-outs run with
+  their step) → guess → reveal → advance or game over. `?s=&r=` already drives a
+  deterministic shuffle (the full Seed Challenge loop + share card is Phase 4).
+  Verified in headless Chromium: renders with no console errors, playable to
+  game over via tap and keyboard, instant retry, and all cups framed in both
+  orientations (incl. 5-cup rounds). Bundle ~139 kB gzip.

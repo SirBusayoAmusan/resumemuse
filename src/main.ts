@@ -1,29 +1,31 @@
 /**
- * Entry point. Phase 0: boot a blank responsive three.js stage and show the
- * working title + build target so we can confirm flags are wired.
+ * Entry point. Phase 2: boot the playable game. A Seed Challenge can be opened
+ * with `?s=<seed>&r=<startRound>` (the full Seed Challenge loop + share card
+ * lands in Phase 4; this already honours the URL for determinism).
  */
 import './style.css';
-import { CONFIG } from './config';
-import { createStage } from './render/scene';
+import { GameController, type ControllerOptions } from './game/controller';
 
-function mount(): void {
-  const app = document.getElementById('app');
-  if (!app) {
-    throw new Error('#app container not found');
+function readUrlOptions(): ControllerOptions {
+  const params = new URLSearchParams(window.location.search);
+  const seed = params.get('s');
+  const r = params.get('r');
+  const startRound = r !== null ? Number.parseInt(r, 10) : NaN;
+  if (seed && seed.length > 0) {
+    return {
+      mode: 'seed',
+      seed,
+      ...(Number.isInteger(startRound) && startRound >= 1 ? { startRound } : {}),
+    };
   }
-
-  const stage = createStage(app);
-
-  // Minimal boot overlay — replaced by the real HUD/menu in later phases.
-  const badge = document.createElement('div');
-  badge.className = 'boot-badge';
-  badge.textContent = `${CONFIG.title} — target: ${CONFIG.target}`;
-  app.appendChild(badge);
-
-  // Expose for quick manual debugging during development only.
-  if (import.meta.env.DEV) {
-    (window as unknown as { __stage?: unknown }).__stage = stage;
-  }
+  return { mode: 'endless' };
 }
 
-mount();
+function boot(): void {
+  const app = document.getElementById('app');
+  if (!app) throw new Error('#app container not found');
+  const controller = new GameController(app, readUrlOptions());
+  controller.start();
+}
+
+boot();
