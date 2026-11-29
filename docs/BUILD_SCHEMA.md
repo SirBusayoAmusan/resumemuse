@@ -385,3 +385,13 @@ Monday: enter last week's views, clicks and revenue. Pick the top 3 and bottom 3
 - **Phase 0 — Scaffold: complete.** Vite + TypeScript (strict), three.js, Vitest,
   ESLint, `.env.example`, `VITE_TARGET` handling (web/crazygames/none), `config.ts`
   with feature flags, blank responsive three.js scene, npm scripts (dev/build/test/lint).
+- **Phase 1 — Deterministic shuffle engine: complete.** Graphics-free core in
+  `src/game/`: `rng.ts` (mulberry32 + string hash, `roundSeed`, `dailySeed` built
+  ahead for Phase 2), `difficulty.ts` (every Section 3.4 knob as a named constant),
+  `shuffle.ts` (`generateRound(seed, round)` → cups, ball start, ordered swaps with
+  durations, final ball index; adjacent/cross/rotate patterns; fairness-safe
+  fake-outs), `state.ts` (round/streak machine, instant retry, keep-going,
+  storage-tolerant best-streak). 56 tests: determinism, round independence,
+  ball-tracking vs an independent label simulation, difficulty limits, pattern
+  gating, fake-out fairness, state transitions. The engine is not yet wired into
+  the scene — that happens in Phase 2.
