@@ -9,6 +9,7 @@ import { Tweener } from '../animation/tween';
 import { createControls, type Controls } from '../input/controls';
 import { createHud, type Hud } from '../ui/hud';
 import { createGameOverOverlay, type GameOverOverlay } from '../ui/gameover';
+import { createKeepGoingOverlay, type KeepGoingOverlay } from '../ui/keepgoing';
 import { createSettings, type SettingsUI } from '../ui/settings';
 import { frameCups } from '../render/camera';
 import { CUP, CupsView } from '../render/cups';
@@ -17,8 +18,12 @@ import { createStage, type Stage } from '../render/scene';
 import { createSynth, type Synth } from '../audio/synth';
 import { createHaptics, HAPTIC, type Haptics } from '../haptics';
 import { PreferencesStore } from '../settings/preferences';
+import { buildShuffleUrl } from '../share/link';
+import { copyLink, shareRun } from '../share/share';
+import { CONFIG } from '../config';
 import {
   guess,
+  keepGoing,
   loadBestStreak,
   nextRound,
   retry,
@@ -39,6 +44,7 @@ export class GameController {
   private readonly mascot: Mascot;
   private readonly hud: Hud;
   private readonly gameover: GameOverOverlay;
+  private readonly keepGoingOverlay: KeepGoingOverlay;
   private readonly settings: SettingsUI;
   private readonly controls: Controls;
   private readonly prefs = new PreferencesStore();
@@ -61,7 +67,19 @@ export class GameController {
     this.cups = new CupsView(this.stage.scene, { reducedMotion });
     this.mascot = new Mascot(this.stage.scene, { reducedMotion });
     this.hud = createHud(container);
-    this.gameover = createGameOverOverlay(container);
+    this.gameover = createGameOverOverlay(container, {
+      onShare: (info, canvas) =>
+        shareRun({
+          url: info.url,
+          title: info.title,
+          text: `${info.title}: I reached a streak of ${String(info.streak)}. Can you beat this exact shuffle?`,
+          canvas,
+        }),
+      onCopy: (info) => copyLink(info.url),
+    });
+    this.keepGoingOverlay = createKeepGoingOverlay(container, {
+      onCopy: () => copyLink(this.shuffleUrl(this.state.startRound)),
+    });
     this.settings = createSettings(container, this.prefs);
     this.synth = createSynth(this.prefs);
     this.haptics = createHaptics(this.prefs);
@@ -109,10 +127,14 @@ export class GameController {
       await this.playUntilGameOver();
       if (this.disposed) return;
       this.mascot.setState('encouraging');
+      const round = this.state.round;
       await this.gameover.show({
+        title: CONFIG.title,
         streak: this.state.streak,
         bestStreak: this.state.bestStreak,
-        round: this.state.round,
+        round,
+        seed: this.state.seed,
+        url: this.shuffleUrl(round),
         nearMiss: this.state.lastGuess?.nearMiss ?? false,
       });
       if (this.disposed) return;
@@ -126,10 +148,24 @@ export class GameController {
     for (;;) {
       const correct = await this.playRound();
       if (this.disposed || !correct) return;
-      this.state = nextRound(this.state);
+
+      // Seed Challenge: after solving the challenge round, offer "Keep going"
+      // into Endless on the same seed (Section 3.2).
+      if (this.state.mode === 'seed' && this.state.round === this.state.startRound) {
+        this.mascot.setState('encouraging');
+        await this.keepGoingOverlay.show({ streak: this.state.streak, round: this.state.round });
+        if (this.disposed) return;
+        this.state = keepGoing(this.state);
+      } else {
+        this.state = nextRound(this.state);
+      }
       this.hud.update(this.state);
       await this.tween.wait(0.15);
     }
+  }
+
+  private shuffleUrl(round: number): string {
+    return buildShuffleUrl(this.state.seed, round);
   }
 
   private async playRound(): Promise<boolean> {
@@ -238,6 +274,7 @@ export class GameController {
     this.controls.dispose();
     this.hud.dispose();
     this.gameover.dispose();
+    this.keepGoingOverlay.dispose();
     this.settings.dispose();
     this.synth.dispose();
     this.mascot.dispose();

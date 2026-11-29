@@ -420,3 +420,15 @@ Monday: enter last week's views, clicks and revenue. Pick the top 3 and bottom 3
   mascot animal is the one open Section 13 item that was chosen here — swap it in
   `mascot.ts` only. Verified in headless Chromium: build has no audio/image
   files, mute and reduced-motion persist and apply, no console errors. ~142 kB gzip.
+- **Phase 4 — Seed Challenge loop & share card: complete.** `share/link.ts`
+  builds/parses short `?s=&r=` links (optional `utm_content` for clips) with
+  validation; `ui/shareCard.ts` draws a no-spoiler 1080² canvas card (mascot
+  face, streak, "Play this exact shuffle"); `share/share.ts` does Web Share
+  (with the image where supported) → copy link → download fallbacks, never
+  throwing; `ui/keepgoing.ts` offers "Keep going" into Endless after a solved
+  challenge round; `ui/gameover.ts` gained the card preview + Share/Copy-link
+  buttons. 9 link unit tests. Verified in headless Chromium across two viewports:
+  the same seed link plays the identical shuffle on both (identical streak and
+  identical shareable URL `?s=demo&r=5`), the share card generates on desktop
+  and phone, Keep-going continues into Endless, Copy link and the Share→copy
+  fallback both work, no console errors. 65 tests total, ~144 kB gzip.

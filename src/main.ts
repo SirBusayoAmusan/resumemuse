@@ -1,21 +1,18 @@
 /**
- * Entry point. Phase 2: boot the playable game. A Seed Challenge can be opened
- * with `?s=<seed>&r=<startRound>` (the full Seed Challenge loop + share card
- * lands in Phase 4; this already honours the URL for determinism).
+ * Entry point. A Seed Challenge opens with `?s=<seed>&r=<startRound>` and plays
+ * that exact deterministic shuffle; otherwise a fresh Endless run begins.
  */
 import './style.css';
 import { GameController, type ControllerOptions } from './game/controller';
+import { parseShuffleParams } from './share/link';
 
 function readUrlOptions(): ControllerOptions {
-  const params = new URLSearchParams(window.location.search);
-  const seed = params.get('s');
-  const r = params.get('r');
-  const startRound = r !== null ? Number.parseInt(r, 10) : NaN;
-  if (seed && seed.length > 0) {
+  const { seed, startRound } = parseShuffleParams(window.location.search);
+  if (seed !== undefined) {
     return {
       mode: 'seed',
       seed,
-      ...(Number.isInteger(startRound) && startRound >= 1 ? { startRound } : {}),
+      ...(startRound !== undefined ? { startRound } : {}),
     };
   }
   return { mode: 'endless' };
