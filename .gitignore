@@ -1,5 +1,17 @@
+node_modules/
+dist/
+dist-ssr/
+coverage/
+*.local
+
+# Env / secrets — never commit real values (Section 0 rule 5).
 .env
-.env.local
-node_modules
-.vercel
+.env.*
+!.env.example
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
 .DS_Store
+*.log
