@@ -6,7 +6,9 @@
  */
 import './style.css';
 import { GameController, type ControllerOptions } from './game/controller';
+import { ClipController } from './clip/clipMode';
 import { parseShuffleParams } from './share/link';
+import { randomSeed } from './game/rng';
 import { CONFIG } from './config';
 import { analytics, track } from './analytics/track';
 
@@ -56,6 +58,24 @@ function emitBootAnalytics(): void {
   });
 }
 
+function isClipMode(): boolean {
+  const path = window.location.pathname.replace(/\/+$/, '');
+  const params = new URLSearchParams(window.location.search);
+  return path.endsWith('/clip') || params.has('clip');
+}
+
+function bootClip(app: HTMLElement): void {
+  const params = new URLSearchParams(window.location.search);
+  const { seed, startRound } = parseShuffleParams(window.location.search);
+  const clip = new ClipController(app, {
+    seed: seed ?? randomSeed(),
+    round: startRound ?? 12,
+    hookId: params.get('hook'),
+    clipId: params.get('c') ?? 'c001',
+  });
+  clip.start();
+}
+
 function boot(): void {
   const app = document.getElementById('app');
   if (!app) throw new Error('#app container not found');
@@ -65,8 +85,13 @@ function boot(): void {
     (window as unknown as { __analytics?: unknown }).__analytics = analytics;
   }
 
-  emitBootAnalytics();
+  if (isClipMode()) {
+    track('page_view', analytics.pageContext());
+    bootClip(app);
+    return;
+  }
 
+  emitBootAnalytics();
   const controller = new GameController(app, readUrlOptions());
   controller.start();
 }

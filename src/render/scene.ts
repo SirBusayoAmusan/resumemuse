@@ -38,9 +38,19 @@ export function orientationOf(width: number, height: number): Orientation {
   return height >= width ? 'portrait' : 'landscape';
 }
 
-export function createStage(container: HTMLElement): Stage {
-  const renderer = new WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+export interface StageOptions {
+  /** Keep the drawing buffer so the WebGL canvas can be drawImage'd (clips). */
+  preserveDrawingBuffer?: boolean;
+  /** Render at a fixed pixel size (e.g. 720×1280 for a 9:16 clip). */
+  fixedSize?: { width: number; height: number };
+}
+
+export function createStage(container: HTMLElement, options: StageOptions = {}): Stage {
+  const renderer = new WebGLRenderer({
+    antialias: true,
+    preserveDrawingBuffer: options.preserveDrawingBuffer ?? false,
+  });
+  renderer.setPixelRatio(options.fixedSize ? 1 : Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.1;
   container.appendChild(renderer.domElement);
@@ -64,6 +74,10 @@ export function createStage(container: HTMLElement): Stage {
   const resizeCbs = new Set<(v: Viewport) => void>();
 
   const viewport = (): Viewport => {
+    if (options.fixedSize) {
+      const { width, height } = options.fixedSize;
+      return { width, height, aspect: width / height, orientation: orientationOf(width, height) };
+    }
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
     return { width, height, aspect: width / height, orientation: orientationOf(width, height) };

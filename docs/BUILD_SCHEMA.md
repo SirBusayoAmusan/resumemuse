@@ -464,3 +464,19 @@ Monday: enter last week's views, clicks and revenue. Pick the top 3 and bottom 3
   everything until accepted, then flushes; with ads disabled (ad-free) no ad
   shows and retry still works. 75 tests total, ~147 kB gzip. CrazyGames/AdSense
   providers are Phase 9/8.
+- **Phase 7 — Clip engine: complete.** `clip/hooks.ts` is the editable hook list
+  (stable ids for `?hook=`); `clip/recorder.ts` wraps MediaRecorder +
+  canvas.captureStream with full feature detection; `clip/clipMode.ts` is a 9:16
+  auto-playing Clip Mode (reached at `/clip?s=&r=&hook=&c=`) that composites the
+  WebGL frame with on-canvas hook (first ~2s) and end-card overlays — so the
+  recorded video carries the same overlays — reveals the answer at the end, and
+  offers owner-only tooling (record / replay / hook picker / clip id / copy
+  tracking link) never in the frame. The end card links to the PLAYABLE root
+  (not /clip); the caption's tracking link carries `utm_content=<clipId>`.
+  `clip_export` analytics on record. Graceful iOS fallback: where MediaRecorder
+  is absent the Record button disables and a note explains screen-recording. 2
+  hook unit tests. Verified in headless Chromium: Clip Mode renders at 720×1280
+  with overlays; recording produced a real ~560 kB WEBM named
+  `c007-demo-r12.webm` in ~8 s (well under 2 min) with `clip_export success=true`;
+  the unsupported path disables recording with the screen-record note. 77 tests
+  total, ~150 kB gzip. `/clip` needs a Vercel SPA rewrite (Phase 8).
