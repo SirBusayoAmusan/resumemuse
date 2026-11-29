@@ -82,6 +82,11 @@ function boot(): void {
   const app = document.getElementById('app');
   if (!app) throw new Error('#app container not found');
 
+  // Portal build: no external/navigation links out of the game frame.
+  if (CONFIG.target === 'crazygames') {
+    document.querySelector('.legal-links')?.remove();
+  }
+
   // Opt-in debug hook for QA (never on by default in production).
   if (new URLSearchParams(window.location.search).has('debug')) {
     (window as unknown as { __analytics?: unknown }).__analytics = analytics;

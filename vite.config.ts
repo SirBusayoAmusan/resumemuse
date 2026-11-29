@@ -14,7 +14,8 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
-    sourcemap: true,
+    // Ship no source map in the portal bundle (smaller zip, no source exposed).
+    sourcemap: target !== 'crazygames',
   },
   test: {
     environment: 'node',

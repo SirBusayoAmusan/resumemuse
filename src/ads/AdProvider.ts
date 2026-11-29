@@ -20,4 +20,12 @@ export interface AdProvider {
   showRewarded(reward: RewardType): Promise<RewardResult>;
   /** True when the player has the ad-free unlock (breaks are skipped). */
   isAdFree(): boolean;
+
+  // Optional portal lifecycle hooks (CrazyGames). No-ops elsewhere.
+  /** Signal that initial loading has finished. */
+  loadingStop?(): void;
+  /** Signal that active gameplay has begun (portal may use it for ad timing). */
+  gameplayStart?(): void;
+  /** Signal that active gameplay has paused/ended. */
+  gameplayStop?(): void;
 }

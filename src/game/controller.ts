@@ -21,8 +21,8 @@ import { createHaptics, HAPTIC, type Haptics } from '../haptics';
 import { PreferencesStore } from '../settings/preferences';
 import { buildShuffleUrl } from '../share/link';
 import { copyLink, shareRun } from '../share/share';
-import { track } from '../analytics/track';
-import { NoopProvider } from '../ads/NoopProvider';
+import { analytics, track } from '../analytics/track';
+import { createAdProvider } from '../ads/createAdProvider';
 import { AdPolicy } from '../ads/adPolicy';
 import type { AdProvider, BreakReason, BreakResult, RewardResult, RewardType } from '../ads/AdProvider';
 import { CONFIG } from '../config';
@@ -112,10 +112,16 @@ export class GameController {
     this.synth = createSynth(this.prefs);
     this.haptics = createHaptics(this.prefs);
 
-    // Ads: default to the fake Noop provider (real providers arrive in Phase
-    // 8/9). Consent gates whether ads/analytics run.
-    this.adProvider = new NoopProvider({ container });
-    void this.adProvider.init().catch(() => undefined);
+    // Ads: provider chosen by build target (portal SDK vs fake Noop).
+    this.adProvider = createAdProvider(container);
+    void this.adProvider
+      .init()
+      .then(() => this.adProvider.loadingStop?.())
+      .catch(() => undefined);
+    if (CONFIG.target === 'crazygames') {
+      // The portal manages its own privacy/consent; our analytics stays local.
+      analytics.setConsentRequired(false);
+    }
     this.consent = createConsent(container);
 
     // Opt-in slow-motion replay (rewarded). Placed low so it is hard to tap by
@@ -176,6 +182,7 @@ export class GameController {
       while (revived) {
         await this.playUntilGameOver();
         if (this.disposed) return;
+        this.adProvider.gameplayStop?.();
 
         // Game-over break (policy- and consent-gated; never the first 2 rounds).
         await this.maybeShowBreak('game_over', this.state.round);
@@ -263,6 +270,7 @@ export class GameController {
     if (!this.adPolicy.canShowBreak(reason, performance.now())) return;
 
     track('ad_break_requested', { reason, round, provider: this.adProvider.name });
+    this.adProvider.gameplayStop?.();
     let result: BreakResult;
     try {
       result = await this.adProvider.showBreak(reason);
@@ -355,6 +363,7 @@ export class GameController {
     this.hud.setPrompt('Watch the cups…');
     this.controls.setEnabled(false);
     this.mascot.setState('watching');
+    this.adProvider.gameplayStart?.();
 
     track('round_start', {
       round: round.round,

@@ -10,6 +10,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:web": "VITE_TARGET=web npm run build",
+    "build:crazygames": "VITE_TARGET=crazygames npm run build",
+    "package:crazygames": "npm run build:crazygames && node scripts/package-crazygames.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

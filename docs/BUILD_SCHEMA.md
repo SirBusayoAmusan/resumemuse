@@ -494,3 +494,20 @@ Monday: enter last week's views, clicks and revenue. Pick the top 3 and bottom 3
   (git-connected); this phase's vercel.json makes those previews build correctly.
   Production stays on the default branch (owner merges when ready). OWNER TODO:
   replace the placeholder contact email and `ads.txt` publisher line.
+- **Phase 9 — Portal build & QA: complete.** `ads/CrazyGamesProvider.ts`
+  implements the AdProvider via the CrazyGames HTML5 SDK v3 (dynamic script load,
+  `init`, `ad.requestAd('midgame'|'rewarded')`, and gameplay/loading lifecycle),
+  every call defensive so an absent/erroring SDK degrades to ad-free. `ads/
+  createAdProvider.ts` selects the provider by target (crazygames → portal SDK;
+  web/none → Noop). The portal build strips what the portal forbids: our consent
+  banner is suppressed (portal manages privacy; analytics stays local), the
+  footer nav is removed at runtime AND stripped from the shipped HTML, no ad-free
+  purchase, no external ads/login. `build:crazygames` + `package:crazygames`
+  (`scripts/package-crazygames.mjs`) emit a clean ~149 kB submission zip
+  (index.html + assets only, no source map/content pages). `docs/CRAZYGAMES_QA.md`
+  is the checklist. Verified in headless Chromium (portal target, EEA tz): no
+  consent banner, no footer links, no external ad overlay, playable to game over
+  with instant retry, no console/page errors — the SDK is skipped on localhost so
+  the game runs ad-free cleanly. The exact SDK calls are flagged for the owner to
+  confirm in the portal dev tool (docs host was unreachable from the build box).
+  77 tests. CrazyGames/AdSense accounts and the live portal QA are owner steps.
