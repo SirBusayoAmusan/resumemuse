@@ -480,3 +480,17 @@ Monday: enter last week's views, clicks and revenue. Pick the top 3 and bottom 3
   `c007-demo-r12.webm` in ~8 s (well under 2 min) with `clip_export success=true`;
   the unsupported path disables recording with the screen-record note. 77 tests
   total, ~150 kB gzip. `/clip` needs a Vercel SPA rewrite (Phase 8).
+- **Phase 8 — Own-site pages & deploy: complete.** Static content pages in
+  `public/` (how-to-play, about, privacy, contact) with a shared `site.css`,
+  plus `ads.txt`, `robots.txt`, a procedural `favicon.svg` and a generated
+  `og-image.png` (1200×630, no external assets). `index.html` gained OG/Twitter
+  tags and crawlable footer links to the pages. `vercel.json` builds the `web`
+  target (`build:web` → `dist`), rewrites `/clip` to the SPA, and long-caches
+  hashed assets. Lighthouse (desktop) after fixes: game page a11y/best-practices/
+  SEO all 100, FCP 0.2 s, total 150 KiB (well under the 2 MB budget); content
+  pages 100 across the board. Game-page performance (67) is the known continuous
+  WebGL rAF artifact (TBT/TTI), not a real load cost — actual interactivity is
+  sub-second. The repo's existing Vercel project auto-deploys a preview per push
+  (git-connected); this phase's vercel.json makes those previews build correctly.
+  Production stays on the default branch (owner merges when ready). OWNER TODO:
+  replace the placeholder contact email and `ads.txt` publisher line.

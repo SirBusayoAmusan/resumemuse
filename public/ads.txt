@@ -1,0 +1,7 @@
+# ads.txt — Authorized Digital Sellers (IAB) placeholder.
+# Replace this file's contents once your AdSense (or other network) account is
+# approved. For Google AdSense the single line is, with your publisher id:
+#
+#   google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0
+#
+# Until then this placeholder simply reserves the path at the site root.

@@ -95,7 +95,7 @@ body {
 
 .hud-prompt {
   position: absolute;
-  bottom: calc(env(safe-area-inset-bottom) + 24px);
+  bottom: calc(env(safe-area-inset-bottom) + 42px);
   left: 50%;
   transform: translateX(-50%);
   padding: 8px 18px;
@@ -474,6 +474,28 @@ body {
   line-height: 1.4;
   opacity: 0.75;
   text-align: center;
+}
+
+/* Site links (also crawlable for the AdSense review). */
+.legal-links {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 6px);
+  transform: translateX(-50%);
+  display: flex;
+  gap: 14px;
+  z-index: 5;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.legal-links a {
+  color: rgba(231, 222, 253, 0.55);
+  text-decoration: none;
+}
+
+.legal-links a:hover {
+  color: #efe9ff;
 }
 
 /* --- Settings cluster --- */

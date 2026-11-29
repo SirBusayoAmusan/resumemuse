@@ -65,6 +65,8 @@ function isClipMode(): boolean {
 }
 
 function bootClip(app: HTMLElement): void {
+  // The site footer links belong on the game page, not inside a clip frame.
+  document.querySelector('.legal-links')?.remove();
   const params = new URLSearchParams(window.location.search);
   const { seed, startRound } = parseShuffleParams(window.location.search);
   const clip = new ClipController(app, {
