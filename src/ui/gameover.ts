@@ -14,7 +14,11 @@ export interface GameOverInfo {
   seed: string;
   url: string;
   nearMiss: boolean;
+  /** Offer a rewarded "second chance" (opt-in). */
+  offerSecondChance: boolean;
 }
+
+export type GameOverResult = 'retry' | 'revive';
 
 export interface ShareOutcome {
   result: 'shared' | 'copied' | 'downloaded' | 'cancelled' | 'error';
@@ -23,10 +27,12 @@ export interface ShareOutcome {
 export interface GameOverHandlers {
   onShare: (info: GameOverInfo, canvas: HTMLCanvasElement) => Promise<ShareOutcome>;
   onCopy: (info: GameOverInfo) => Promise<boolean>;
+  /** Run the rewarded second-chance ad; resolves true if the reward is granted. */
+  onSecondChance: (info: GameOverInfo) => Promise<boolean>;
 }
 
 export interface GameOverOverlay {
-  show(info: GameOverInfo): Promise<void>;
+  show(info: GameOverInfo): Promise<GameOverResult>;
   hide(): void;
   dispose(): void;
 }
@@ -61,6 +67,7 @@ export function createGameOverOverlay(
         <div><span class="go-big go-streak">0</span><span class="go-cap">streak</span></div>
         <div><span class="go-big go-best">0</span><span class="go-cap">best</span></div>
       </div>
+      <button class="btn-reward go-second-chance hidden" type="button">↺ Second chance — watch a short ad</button>
       <button class="btn-primary go-retry" type="button">Play again</button>
       <div class="go-actions">
         <button class="btn-ghost go-share" type="button">Share</button>
@@ -78,16 +85,29 @@ export function createGameOverOverlay(
   const retryBtn = root.querySelector<HTMLButtonElement>('.go-retry');
   const shareBtn = root.querySelector<HTMLButtonElement>('.go-share');
   const copyBtn = root.querySelector<HTMLButtonElement>('.go-copy');
+  const secondChanceBtn = root.querySelector<HTMLButtonElement>('.go-second-chance');
 
-  let resolveShown: (() => void) | null = null;
+  let resolveShown: ((result: GameOverResult) => void) | null = null;
   let current: GameOverInfo | null = null;
   let canvas: HTMLCanvasElement | null = null;
 
-  const onRetry = (): void => {
+  const settle = (result: GameOverResult): void => {
     const resolve = resolveShown;
     resolveShown = null;
     root.classList.add('hidden');
-    resolve?.();
+    resolve?.(result);
+  };
+
+  const onRetry = (): void => settle('retry');
+
+  const onSecondChance = async (): Promise<void> => {
+    if (!current || !secondChanceBtn) return;
+    secondChanceBtn.disabled = true;
+    secondChanceBtn.textContent = 'Loading ad…';
+    const granted = await handlers.onSecondChance(current);
+    secondChanceBtn.disabled = false;
+    secondChanceBtn.textContent = '↺ Second chance — watch a short ad';
+    if (granted) settle('revive');
   };
 
   const onShare = async (): Promise<void> => {
@@ -107,10 +127,16 @@ export function createGameOverOverlay(
   retryBtn?.addEventListener('click', onRetry);
   shareBtn?.addEventListener('click', () => void onShare());
   copyBtn?.addEventListener('click', () => void onCopy());
+  secondChanceBtn?.addEventListener('click', () => void onSecondChance());
 
   return {
     show(info) {
       current = info;
+      if (secondChanceBtn) {
+        secondChanceBtn.classList.toggle('hidden', !info.offerSecondChance);
+        secondChanceBtn.disabled = false;
+        secondChanceBtn.textContent = '↺ Second chance — watch a short ad';
+      }
       if (titleEl) titleEl.textContent = encouragement(info);
       if (subEl) {
         subEl.textContent =
@@ -131,7 +157,7 @@ export function createGameOverOverlay(
 
       root.classList.remove('hidden');
       retryBtn?.focus();
-      return new Promise<void>((resolve) => {
+      return new Promise<GameOverResult>((resolve) => {
         resolveShown = resolve;
       });
     },

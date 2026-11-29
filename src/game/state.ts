@@ -112,6 +112,21 @@ export function keepGoing(state: GameState): GameState {
   return nextRound({ ...state, mode: 'endless' });
 }
 
+/**
+ * Second chance (Section 6.3 rewarded): from game over, continue to the next
+ * round keeping the streak, as if the failed round were forgiven.
+ */
+export function reviveToNextRound(state: GameState): GameState {
+  const round = state.round + 1;
+  return {
+    ...state,
+    round,
+    phase: 'playing',
+    current: generateRound(state.seed, round),
+    lastGuess: null,
+  };
+}
+
 /** Instant retry from game over (Section 3.5 — never make the player wait). */
 export function retry(state: GameState): GameState {
   const bestStreak = state.bestStreak;

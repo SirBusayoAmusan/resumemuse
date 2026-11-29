@@ -246,6 +246,149 @@ body {
   margin-top: 12px;
 }
 
+/* Rewarded buttons (opt-in, clearly labelled). */
+.btn-reward {
+  appearance: none;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  font-size: 15px;
+  color: #241147;
+  background: linear-gradient(180deg, #8fe3b0, #57c98a);
+  border: none;
+  padding: 12px 18px;
+  border-radius: 999px;
+  min-height: 46px;
+  transition: filter 0.15s ease, transform 0.08s ease;
+}
+
+.btn-reward:hover {
+  filter: brightness(1.05);
+}
+
+.btn-reward:active {
+  transform: scale(0.97);
+}
+
+.btn-reward:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.btn-reward:focus-visible {
+  outline: 3px solid #fff3c4;
+  outline-offset: 2px;
+}
+
+.go-second-chance {
+  display: block;
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+/* Slow-mo replay button during a guess: low and out of the cup area. */
+.reward-btn {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 70px);
+  transform: translateX(-50%);
+  z-index: 15;
+}
+
+.reward-btn.hidden {
+  display: none;
+}
+
+/* Fake ad overlay (NoopProvider, clearly marked as a demo ad). */
+.fake-ad {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(8, 5, 20, 0.82);
+  backdrop-filter: blur(4px);
+}
+
+.fake-ad-card {
+  width: min(92vw, 360px);
+  padding: 26px 22px;
+  border-radius: 18px;
+  text-align: center;
+  color: #efe9ff;
+  background: repeating-linear-gradient(
+    45deg,
+    #2a2340,
+    #2a2340 14px,
+    #312a4a 14px,
+    #312a4a 28px
+  );
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.5);
+}
+
+.fake-ad-tag {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.7;
+  margin-bottom: 10px;
+}
+
+.fake-ad-label {
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+
+.fake-ad-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.fake-ad-fill {
+  height: 100%;
+  width: 0%;
+  background: #ffd166;
+}
+
+/* Consent banner. */
+.consent {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 12px);
+  transform: translateX(-50%);
+  width: min(94vw, 480px);
+  padding: 16px 18px;
+  border-radius: 16px;
+  color: #efe9ff;
+  background: rgba(28, 17, 56, 0.97);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+  z-index: 30;
+}
+
+.consent-text {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.consent-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.consent-actions .btn-primary {
+  min-width: auto;
+  padding: 10px 20px;
+  font-size: 15px;
+}
+
 /* --- Settings cluster --- */
 .settings {
   position: absolute;

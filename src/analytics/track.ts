@@ -238,6 +238,10 @@ export class Analytics {
     return this.consent;
   }
 
+  requiresConsent(): boolean {
+    return this.requireConsent;
+  }
+
   pendingCount(): number {
     return this.pending.length;
   }

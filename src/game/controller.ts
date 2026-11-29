@@ -11,6 +11,7 @@ import { createHud, type Hud } from '../ui/hud';
 import { createGameOverOverlay, type GameOverOverlay } from '../ui/gameover';
 import { createKeepGoingOverlay, type KeepGoingOverlay } from '../ui/keepgoing';
 import { createSettings, type SettingsUI } from '../ui/settings';
+import { createConsent, type Consent } from '../ui/consent';
 import { frameCups } from '../render/camera';
 import { CUP, CupsView } from '../render/cups';
 import { Mascot } from '../render/mascot';
@@ -21,6 +22,9 @@ import { PreferencesStore } from '../settings/preferences';
 import { buildShuffleUrl } from '../share/link';
 import { copyLink, shareRun } from '../share/share';
 import { track } from '../analytics/track';
+import { NoopProvider } from '../ads/NoopProvider';
+import { AdPolicy } from '../ads/adPolicy';
+import type { AdProvider, BreakReason, BreakResult, RewardResult, RewardType } from '../ads/AdProvider';
 import { CONFIG } from '../config';
 import {
   guess,
@@ -28,10 +32,12 @@ import {
   loadBestStreak,
   nextRound,
   retry,
+  reviveToNextRound,
   saveBestStreak,
   startGame,
   type GameState,
 } from './state';
+import type { ShuffleRound } from './shuffle';
 
 export interface ControllerOptions {
   mode?: 'seed' | 'endless' | 'daily';
@@ -47,10 +53,14 @@ export class GameController {
   private readonly gameover: GameOverOverlay;
   private readonly keepGoingOverlay: KeepGoingOverlay;
   private readonly settings: SettingsUI;
+  private readonly consent: Consent;
   private readonly controls: Controls;
   private readonly prefs = new PreferencesStore();
   private readonly synth: Synth;
   private readonly haptics: Haptics;
+  private readonly adProvider: AdProvider;
+  private readonly adPolicy = new AdPolicy();
+  private readonly replayBtn: HTMLButtonElement;
   private readonly tween = new Tweener();
   private readonly unsub: Array<() => void> = [];
   private readonly ndc = new Vector2();
@@ -61,6 +71,8 @@ export class GameController {
   private runStartMs = 0;
   private runRounds = 0;
   private decisionStartMs = 0;
+  private activeRound: ShuffleRound | null = null;
+  private replayUsedThisRound = false;
 
   constructor(
     container: HTMLElement,
@@ -87,6 +99,7 @@ export class GameController {
         track('share_click', { method: 'copy', streak: info.streak });
         return ok;
       },
+      onSecondChance: () => this.runRewarded('second_chance'),
     });
     this.keepGoingOverlay = createKeepGoingOverlay(container, {
       onCopy: async () => {
@@ -98,6 +111,21 @@ export class GameController {
     this.settings = createSettings(container, this.prefs);
     this.synth = createSynth(this.prefs);
     this.haptics = createHaptics(this.prefs);
+
+    // Ads: default to the fake Noop provider (real providers arrive in Phase
+    // 8/9). Consent gates whether ads/analytics run.
+    this.adProvider = new NoopProvider({ container });
+    void this.adProvider.init().catch(() => undefined);
+    this.consent = createConsent(container);
+
+    // Opt-in slow-motion replay (rewarded). Placed low so it is hard to tap by
+    // accident near the cups (Section 6.3).
+    this.replayBtn = document.createElement('button');
+    this.replayBtn.className = 'btn-reward reward-btn hidden';
+    this.replayBtn.type = 'button';
+    this.replayBtn.textContent = '🐢 Slow-mo replay (watch ad)';
+    this.replayBtn.addEventListener('click', () => void this.onSlowMoReplay());
+    container.appendChild(this.replayBtn);
 
     this.controls = createControls({
       target: this.stage.renderer.domElement,
@@ -143,30 +171,52 @@ export class GameController {
       this.runStartMs = performance.now();
       this.runRounds = 0;
 
-      await this.playUntilGameOver();
-      if (this.disposed) return;
+      // One run, which may be extended by a rewarded "second chance".
+      let revived = true;
+      while (revived) {
+        await this.playUntilGameOver();
+        if (this.disposed) return;
 
-      track('run_end', {
-        best_streak: this.state.bestStreak,
-        rounds: this.runRounds,
-        duration_s: Math.round((performance.now() - this.runStartMs) / 1000),
-        mode: this.state.mode,
-      });
+        // Game-over break (policy- and consent-gated; never the first 2 rounds).
+        await this.maybeShowBreak('game_over', this.state.round);
+        if (this.disposed) return;
 
-      this.mascot.setState('encouraging');
-      const round = this.state.round;
-      const shownAt = performance.now();
-      await this.gameover.show({
-        title: CONFIG.title,
-        streak: this.state.streak,
-        bestStreak: this.state.bestStreak,
-        round,
-        seed: this.state.seed,
-        url: this.shuffleUrl(round),
-        nearMiss: this.state.lastGuess?.nearMiss ?? false,
-      });
-      if (this.disposed) return;
-      track('retry_tap', { after_round: round, latency_ms: Math.round(performance.now() - shownAt) });
+        const round = this.state.round;
+        const offerSecondChance = this.canShowAds();
+        if (offerSecondChance) {
+          track('rewarded_offered', { reward: 'second_chance', round });
+        }
+        this.mascot.setState('encouraging');
+        const shownAt = performance.now();
+        const result = await this.gameover.show({
+          title: CONFIG.title,
+          streak: this.state.streak,
+          bestStreak: this.state.bestStreak,
+          round,
+          seed: this.state.seed,
+          url: this.shuffleUrl(round),
+          nearMiss: this.state.lastGuess?.nearMiss ?? false,
+          offerSecondChance,
+        });
+        if (this.disposed) return;
+
+        if (result === 'revive') {
+          this.state = reviveToNextRound(this.state);
+          this.hud.update(this.state);
+          revived = true;
+          continue;
+        }
+
+        // True end of the run.
+        track('run_end', {
+          best_streak: this.state.bestStreak,
+          rounds: this.runRounds,
+          duration_s: Math.round((performance.now() - this.runStartMs) / 1000),
+          mode: this.state.mode,
+        });
+        track('retry_tap', { after_round: round, latency_ms: Math.round(performance.now() - shownAt) });
+        revived = false;
+      }
 
       this.state = retry(this.state);
       saveBestStreak(this.state.bestStreak);
@@ -178,6 +228,11 @@ export class GameController {
     for (;;) {
       const correct = await this.playRound();
       if (this.disposed || !correct) return;
+
+      // Between-rounds break (policy-gated: every N rounds, past the cooldown,
+      // never in the first 2 rounds, never mid-shuffle — we are between rounds).
+      await this.maybeShowBreak('between_rounds', this.state.round);
+      if (this.disposed) return;
 
       // Seed Challenge: after solving the challenge round, offer "Keep going"
       // into Endless on the same seed (Section 3.2).
@@ -196,6 +251,99 @@ export class GameController {
 
   private shuffleUrl(round: number): string {
     return buildShuffleUrl(this.state.seed, round);
+  }
+
+  private canShowAds(): boolean {
+    return !this.adProvider.isAdFree() && this.consent.canShowAds();
+  }
+
+  /** Show a non-rewarded break if policy + consent allow; never throws. */
+  private async maybeShowBreak(reason: BreakReason, round: number): Promise<void> {
+    if (this.adProvider.isAdFree() || !this.consent.canShowAds()) return;
+    if (!this.adPolicy.canShowBreak(reason, performance.now())) return;
+
+    track('ad_break_requested', { reason, round, provider: this.adProvider.name });
+    let result: BreakResult;
+    try {
+      result = await this.adProvider.showBreak(reason);
+    } catch {
+      result = 'error';
+    }
+    if (result === 'shown') {
+      this.adPolicy.noteBreakShown(performance.now());
+      track('ad_break_shown', { reason, provider: this.adProvider.name });
+    } else if (result === 'error') {
+      track('ad_break_error', { reason, provider: this.adProvider.name });
+    }
+  }
+
+  /** Run a rewarded ad. Fail-open: the player is never cheated by our ad error. */
+  private async runRewarded(reward: RewardType): Promise<boolean> {
+    track('rewarded_accepted', { reward });
+    let result: RewardResult;
+    try {
+      result = await this.adProvider.showRewarded(reward);
+    } catch {
+      result = 'error';
+    }
+    const granted = result === 'granted' || result === 'error';
+    if (granted) track('rewarded_completed', { reward });
+    return granted;
+  }
+
+  private offerSlowMoReplay(round: number): void {
+    if (!this.canShowAds() || this.replayUsedThisRound) {
+      this.hideReplayButton();
+      return;
+    }
+    track('rewarded_offered', { reward: 'slow_motion_replay', round });
+    this.replayBtn.classList.remove('hidden');
+    this.replayBtn.disabled = false;
+  }
+
+  private hideReplayButton(): void {
+    this.replayBtn.classList.add('hidden');
+  }
+
+  private async onSlowMoReplay(): Promise<void> {
+    const round = this.activeRound;
+    if (!round || this.replayUsedThisRound) return;
+    this.replayUsedThisRound = true;
+    this.hideReplayButton();
+    const granted = await this.runRewarded('slow_motion_replay');
+    if (granted && this.activeRound === round && !this.disposed) {
+      await this.replayShuffle(round);
+    }
+  }
+
+  /** Re-run the current shuffle in slow motion, then hand control back. */
+  private async replayShuffle(round: ShuffleRound): Promise<void> {
+    this.controls.setEnabled(false);
+    this.hud.setPrompt('Slow-mo replay…');
+    this.cups.resetToRound(round.cups);
+    this.cups.showBallAtSlot(round.ballStart);
+    await this.cups.liftSlot(round.ballStart, this.tween);
+    await this.tween.wait(0.4);
+    await this.cups.dropSlot(round.ballStart, this.tween);
+    this.cups.hideBall();
+
+    const slow = 2.2;
+    for (const step of round.steps) {
+      if (this.disposed || this.activeRound !== round) return;
+      this.synth.swap();
+      const anims: Array<Promise<void>> = [
+        this.cups.swap(step.move, step.durationSec * slow, this.tween),
+      ];
+      if (step.fakeOut) {
+        anims.push(this.cups.fakeOutSlot(step.fakeOut.position, this.tween, step.durationSec * slow));
+      }
+      await Promise.all(anims);
+      this.synth.thock();
+    }
+    if (this.disposed || this.activeRound !== round) return;
+    this.hud.setPrompt('Where’s the ball? Tap a cup.');
+    this.controls.setEnabled(true);
+    this.decisionStartMs = performance.now();
   }
 
   private async playRound(): Promise<boolean> {
@@ -244,13 +392,19 @@ export class GameController {
     this.hud.setPrompt('Where’s the ball? Tap a cup.');
     this.controls.setEnabled(true);
     this.decisionStartMs = performance.now();
+    this.activeRound = round;
+    this.replayUsedThisRound = false;
+    this.offerSlowMoReplay(round.round);
     const slot = await this.awaitSelection();
     this.controls.setEnabled(false);
+    this.hideReplayButton();
+    this.activeRound = null;
     if (this.disposed) return false;
 
     // Apply + reveal.
     this.state = guess(this.state, slot);
     saveBestStreak(this.state.bestStreak);
+    this.adPolicy.noteRoundCompleted();
     const correct = this.state.lastGuess?.correct ?? false;
     const ballSlot = this.state.current.ballFinal;
 
@@ -322,6 +476,8 @@ export class GameController {
     this.gameover.dispose();
     this.keepGoingOverlay.dispose();
     this.settings.dispose();
+    this.consent.dispose();
+    this.replayBtn.remove();
     this.synth.dispose();
     this.mascot.dispose();
     this.cups.dispose();

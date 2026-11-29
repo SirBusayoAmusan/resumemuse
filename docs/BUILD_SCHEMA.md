@@ -448,3 +448,19 @@ Monday: enter last week's views, clicks and revenue. Pick the top 3 and bottom 3
   nothing dispatches before consent (events buffer, then flush on grant). 71
   tests total, ~145 kB gzip. An opt-in `?debug` hook exposes the ring buffer for
   QA; it is off by default in production.
+- **Phase 6 — Ads, consent & policy: complete.** `ads/AdProvider.ts` is the
+  Section 6.1 interface; `ads/NoopProvider.ts` shows a clearly-labelled FAKE ad
+  (for testing) and grants rewarded on completion, free when ad-free;
+  `ads/adPolicy.ts` enforces the caps (no ads in the first 2 rounds, between-
+  rounds only every N, one non-rewarded break per 90 s cooldown; never mid-
+  shuffle by construction); `monetization/entitlement.ts` is the ad-free stub;
+  `ui/consent.ts` is the consent banner that ties into the analytics gate and
+  persists the choice. Controller wiring: game-over + between-rounds breaks
+  (policy/consent gated), opt-in rewarded second-chance (revives, keeping the
+  streak) and slow-motion replay (re-runs the shuffle at 2.2×), all fail-open so
+  the player is never cheated and the game never freezes. 4 adPolicy unit tests.
+  Verified in headless Chromium: ad break shows at game over then the overlay;
+  rewarded second chance grants and revives; the EEA consent banner buffers
+  everything until accepted, then flushes; with ads disabled (ad-free) no ad
+  shows and retry still works. 75 tests total, ~147 kB gzip. CrazyGames/AdSense
+  providers are Phase 9/8.
