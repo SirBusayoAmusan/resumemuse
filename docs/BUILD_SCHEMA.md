@@ -407,3 +407,16 @@ Monday: enter last week's views, clicks and revenue. Pick the top 3 and bottom 3
   Verified in headless Chromium: renders with no console errors, playable to
   game over via tap and keyboard, instant retry, and all cups framed in both
   orientations (incl. 5-cup rounds). Bundle ~139 kB gzip.
+- **Phase 3 — Mascot, audio, juice: complete.** Original low-poly red-panda
+  dealer built from procedural geometry (`render/mascot.ts`) with five states
+  (idle/watching/cheering/oops/encouraging); "oops" is sympathetic, never a
+  taunt. WebAudio synthesis — swap, thock, correct (pitch rises with streak) and
+  a gentle wrong tone (`audio/synth.ts`), context unlocked on first gesture, all
+  no-ops when muted. Player preferences store (`settings/preferences.ts`,
+  localStorage-tolerant), haptics wrapper (`haptics.ts`, `navigator.vibrate`),
+  and a settings cluster (`ui/settings.ts`): quick mute button + panel with
+  sound / haptics / reduced-motion toggles (inline SVG icons). Reduced motion is
+  read live so toggling mid-session flattens cup arcs and mascot movement. The
+  mascot animal is the one open Section 13 item that was chosen here — swap it in
+  `mascot.ts` only. Verified in headless Chromium: build has no audio/image
+  files, mute and reduced-motion persist and apply, no console errors. ~142 kB gzip.

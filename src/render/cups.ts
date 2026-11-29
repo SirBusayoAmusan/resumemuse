@@ -45,15 +45,11 @@ export class CupsView {
   private readonly ball: Mesh;
   private hovered: number | null = null;
   private readonly raycaster = new Raycaster();
-  readonly reducedMotion: boolean;
-  private readonly motionScale: number;
 
-  constructor(private readonly scene: Scene) {
-    this.reducedMotion =
-      typeof matchMedia === 'function' &&
-      matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.motionScale = this.reducedMotion ? 0.14 : 1;
-
+  constructor(
+    private readonly scene: Scene,
+    private readonly opts: { reducedMotion: () => boolean },
+  ) {
     const table = new Mesh(
       new CylinderGeometry(7.5, 7.5, 0.3, 64),
       new MeshStandardMaterial({ color: 0x2a1a4a, roughness: 0.85, metalness: 0.05 }),
@@ -77,6 +73,10 @@ export class CupsView {
 
   get count(): number {
     return this.cupCount;
+  }
+
+  private get motionScale(): number {
+    return this.opts.reducedMotion() ? 0.14 : 1;
   }
 
   private build(cupCount: number): void {
@@ -175,7 +175,7 @@ export class CupsView {
   /** A half-lift feint during a swap (Section 3.4 fake-out). */
   fakeOutSlot(slot: number, tween: Tweener, duration: number): Promise<void> {
     const cup = this.cupAt(this.indexAtSlot(slot));
-    const peak = CUP.liftFakeOut * (this.reducedMotion ? 0.5 : 1);
+    const peak = CUP.liftFakeOut * (this.opts.reducedMotion() ? 0.5 : 1);
     return tween.add({
       duration,
       ease: easeInOutCubic,

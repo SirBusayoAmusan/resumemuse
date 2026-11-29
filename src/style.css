@@ -195,6 +195,89 @@ body {
   outline-offset: 2px;
 }
 
+/* --- Settings cluster --- */
+.settings {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  right: calc(env(safe-area-inset-right) + 12px);
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  z-index: 20;
+}
+
+.icon-btn {
+  appearance: none;
+  border: none;
+  cursor: pointer;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #efe9ff;
+  background: rgba(20, 10, 40, 0.55);
+  backdrop-filter: blur(6px);
+  transition: filter 0.15s ease, transform 0.08s ease;
+}
+
+.icon-btn:hover {
+  filter: brightness(1.2);
+}
+
+.icon-btn:active {
+  transform: scale(0.94);
+}
+
+.icon-btn:focus-visible {
+  outline: 3px solid #ffd166;
+  outline-offset: 2px;
+}
+
+.icon-btn svg {
+  width: 22px;
+  height: 22px;
+}
+
+.settings-panel {
+  position: absolute;
+  top: 48px;
+  right: 0;
+  width: 220px;
+  padding: 8px;
+  border-radius: 14px;
+  color: #efe9ff;
+  background: rgba(28, 17, 56, 0.96);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.4);
+}
+
+.settings-panel.hidden {
+  display: none;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 10px;
+  font-size: 15px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.setting-row:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.setting-row input {
+  width: 20px;
+  height: 20px;
+  accent-color: #ffd166;
+  cursor: pointer;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hud-streak.pop {
     animation: none;

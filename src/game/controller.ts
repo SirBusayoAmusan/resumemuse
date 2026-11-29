@@ -9,9 +9,14 @@ import { Tweener } from '../animation/tween';
 import { createControls, type Controls } from '../input/controls';
 import { createHud, type Hud } from '../ui/hud';
 import { createGameOverOverlay, type GameOverOverlay } from '../ui/gameover';
+import { createSettings, type SettingsUI } from '../ui/settings';
 import { frameCups } from '../render/camera';
 import { CUP, CupsView } from '../render/cups';
+import { Mascot } from '../render/mascot';
 import { createStage, type Stage } from '../render/scene';
+import { createSynth, type Synth } from '../audio/synth';
+import { createHaptics, HAPTIC, type Haptics } from '../haptics';
+import { PreferencesStore } from '../settings/preferences';
 import {
   guess,
   loadBestStreak,
@@ -31,9 +36,14 @@ export interface ControllerOptions {
 export class GameController {
   private readonly stage: Stage;
   private readonly cups: CupsView;
+  private readonly mascot: Mascot;
   private readonly hud: Hud;
   private readonly gameover: GameOverOverlay;
+  private readonly settings: SettingsUI;
   private readonly controls: Controls;
+  private readonly prefs = new PreferencesStore();
+  private readonly synth: Synth;
+  private readonly haptics: Haptics;
   private readonly tween = new Tweener();
   private readonly unsub: Array<() => void> = [];
   private readonly ndc = new Vector2();
@@ -47,9 +57,14 @@ export class GameController {
     private readonly options: ControllerOptions = {},
   ) {
     this.stage = createStage(container);
-    this.cups = new CupsView(this.stage.scene);
+    const reducedMotion = (): boolean => this.prefs.get().reducedMotion;
+    this.cups = new CupsView(this.stage.scene, { reducedMotion });
+    this.mascot = new Mascot(this.stage.scene, { reducedMotion });
     this.hud = createHud(container);
     this.gameover = createGameOverOverlay(container);
+    this.settings = createSettings(container, this.prefs);
+    this.synth = createSynth(this.prefs);
+    this.haptics = createHaptics(this.prefs);
 
     this.controls = createControls({
       target: this.stage.renderer.domElement,
@@ -59,13 +74,21 @@ export class GameController {
     this.controls.onSelect((slot) => {
       const resolve = this.resolveSelect;
       this.resolveSelect = null;
-      resolve?.(slot);
+      if (resolve) {
+        this.haptics.buzz(HAPTIC.select);
+        resolve(slot);
+      }
     });
     this.controls.onHover((slot) => {
       this.cups.setHovered(slot === null ? null : this.cups.cupIdAtSlot(slot));
     });
 
-    this.unsub.push(this.stage.onFrame((dt) => this.tween.update(dt)));
+    this.unsub.push(
+      this.stage.onFrame((dt) => {
+        this.tween.update(dt);
+        this.mascot.update(dt);
+      }),
+    );
     this.unsub.push(this.stage.onResize(() => this.reframe()));
 
     this.state = startGame({
@@ -85,6 +108,7 @@ export class GameController {
     for (;;) {
       await this.playUntilGameOver();
       if (this.disposed) return;
+      this.mascot.setState('encouraging');
       await this.gameover.show({
         streak: this.state.streak,
         bestStreak: this.state.bestStreak,
@@ -115,12 +139,14 @@ export class GameController {
     this.hud.update(this.state);
     this.hud.setPrompt('Watch the cups…');
     this.controls.setEnabled(false);
+    this.mascot.setState('watching');
 
     // Intro: show the ball, then cover it.
     this.cups.showBallAtSlot(round.ballStart);
     await this.cups.liftSlot(round.ballStart, this.tween);
     await this.tween.wait(0.6);
     await this.cups.dropSlot(round.ballStart, this.tween);
+    this.synth.thock();
     this.cups.hideBall();
     await this.tween.wait(0.2);
     if (this.disposed) return false;
@@ -128,6 +154,7 @@ export class GameController {
     // Shuffle (fake-outs run concurrently with their step).
     for (const step of round.steps) {
       if (this.disposed) return false;
+      this.synth.swap();
       const anims: Array<Promise<void>> = [
         this.cups.swap(step.move, step.durationSec, this.tween),
       ];
@@ -135,6 +162,7 @@ export class GameController {
         anims.push(this.cups.fakeOutSlot(step.fakeOut.position, this.tween, step.durationSec));
       }
       await Promise.all(anims);
+      this.synth.thock();
     }
     if (this.disposed) return false;
 
@@ -150,6 +178,16 @@ export class GameController {
     saveBestStreak(this.state.bestStreak);
     const correct = this.state.lastGuess?.correct ?? false;
     const ballSlot = this.state.current.ballFinal;
+
+    if (correct) {
+      this.mascot.setState('cheering');
+      this.synth.correct(this.state.streak);
+      this.haptics.buzz(HAPTIC.correct);
+    } else {
+      this.mascot.setState('oops');
+      this.synth.wrong();
+      this.haptics.buzz(HAPTIC.wrong);
+    }
 
     this.cups.showBallAtSlot(ballSlot);
     const lifts: Array<Promise<void>> = [this.cups.liftSlot(ballSlot, this.tween)];
@@ -200,6 +238,9 @@ export class GameController {
     this.controls.dispose();
     this.hud.dispose();
     this.gameover.dispose();
+    this.settings.dispose();
+    this.synth.dispose();
+    this.mascot.dispose();
     this.cups.dispose();
     this.stage.dispose();
   }
