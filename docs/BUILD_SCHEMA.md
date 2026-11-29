@@ -511,3 +511,33 @@ Monday: enter last week's views, clicks and revenue. Pick the top 3 and bottom 3
   the game runs ad-free cleanly. The exact SDK calls are flagged for the owner to
   confirm in the portal dev tool (docs host was unreachable from the build box).
   77 tests. CrazyGames/AdSense accounts and the live portal QA are owner steps.
+- **Phase 10 — Ad-free unlock: complete (provider-agnostic scaffold).** Owner
+  chose the scaffold since no payment provider is verified yet (the schema gates
+  Phase 10 on that, and says not to hard-code one). Server: `api/entitlement.js`
+  (Vercel function) verifies a purchase via a pluggable provider adapter, then
+  mints an HMAC-signed entitlement token with `api/_lib/token.js` (signing secret
+  stays server-side, so a client can't forge one). A `mock` adapter accepts an
+  explicit test purchase; Paystack/Flutterwave/Lemon-Squeezy adapters are
+  documented stubs to drop in once a provider is verified. Client (WEB BUILD
+  ONLY, dynamically imported behind a compile-time `__BUILD_TARGET__==='web'`
+  guard so the portal bundle has zero purchase code): `monetization/purchase.ts`
+  (verify-on-load, purchase, token storage; test mode via `?mockpay=1`),
+  `monetization/adfreeUI.ts` (the unlock modal), a game-over "Remove ads" CTA,
+  and `adfree_cta_view/click` analytics. `isAdFree()` stays a fast local flag the
+  ad provider reads. 4 token unit tests (sign/verify, forgery, tamper, malformed).
+  Verified in headless Chromium: a mock test purchase removes ads and **persists
+  across reload** (a fresh visit where an ad would otherwise show gets none), the
+  CTA fires its events, and the **portal build contains no purchase code** (grep:
+  no api/entitlement, purchaseAdFree, adfreeUI, modal strings, or `?mockpay`).
+  81 tests. OWNER TODO: verify a provider for your country, implement its adapter
+  in `api/entitlement.js`, set `PAYMENTS_SIGNING_SECRET` (+ provider keys) in
+  Vercel, and swap the mock checkout for the provider's real checkout.
+
+---
+
+## BUILD COMPLETE
+
+All phases 0–10 are built, tested and verified. The game is playable, instrumented,
+deployable (web) and portal-ready (CrazyGames), with the ad-free unlock scaffolded.
+Remaining work is owner setup (analytics vendor, payment provider, AdSense/portal
+accounts, production merge) tracked in Section 13 and each phase's OWNER TODO.

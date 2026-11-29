@@ -16,6 +16,8 @@ export interface GameOverInfo {
   nearMiss: boolean;
   /** Offer a rewarded "second chance" (opt-in). */
   offerSecondChance: boolean;
+  /** Offer the ad-free unlock (web build only, when not already ad-free). */
+  offerAdFree: boolean;
 }
 
 export type GameOverResult = 'retry' | 'revive';
@@ -29,6 +31,8 @@ export interface GameOverHandlers {
   onCopy: (info: GameOverInfo) => Promise<boolean>;
   /** Run the rewarded second-chance ad; resolves true if the reward is granted. */
   onSecondChance: (info: GameOverInfo) => Promise<boolean>;
+  /** Open the ad-free unlock flow (web build only). */
+  onRemoveAds: (info: GameOverInfo) => void;
 }
 
 export interface GameOverOverlay {
@@ -73,6 +77,11 @@ export function createGameOverOverlay(
         <button class="btn-ghost go-share" type="button">Share</button>
         <button class="btn-ghost go-copy" type="button">Copy link</button>
       </div>
+      ${
+        __BUILD_TARGET__ === 'web'
+          ? '<button class="go-adfree hidden" type="button">Remove ads</button>'
+          : ''
+      }
     </div>
   `;
   container.appendChild(root);
@@ -86,6 +95,7 @@ export function createGameOverOverlay(
   const shareBtn = root.querySelector<HTMLButtonElement>('.go-share');
   const copyBtn = root.querySelector<HTMLButtonElement>('.go-copy');
   const secondChanceBtn = root.querySelector<HTMLButtonElement>('.go-second-chance');
+  const adFreeBtn = root.querySelector<HTMLButtonElement>('.go-adfree');
 
   let resolveShown: ((result: GameOverResult) => void) | null = null;
   let current: GameOverInfo | null = null;
@@ -124,10 +134,15 @@ export function createGameOverOverlay(
     flash(copyBtn, ok ? 'Link copied!' : 'Copy failed', 'Copy link');
   };
 
+  const onRemoveAds = (): void => {
+    if (current) handlers.onRemoveAds(current);
+  };
+
   retryBtn?.addEventListener('click', onRetry);
   shareBtn?.addEventListener('click', () => void onShare());
   copyBtn?.addEventListener('click', () => void onCopy());
   secondChanceBtn?.addEventListener('click', () => void onSecondChance());
+  adFreeBtn?.addEventListener('click', onRemoveAds);
 
   return {
     show(info) {
@@ -137,6 +152,7 @@ export function createGameOverOverlay(
         secondChanceBtn.disabled = false;
         secondChanceBtn.textContent = '↺ Second chance — watch a short ad';
       }
+      adFreeBtn?.classList.toggle('hidden', !info.offerAdFree);
       if (titleEl) titleEl.textContent = encouragement(info);
       if (subEl) {
         subEl.textContent =

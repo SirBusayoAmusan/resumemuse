@@ -242,6 +242,50 @@ body {
   margin-top: 12px;
 }
 
+.go-adfree {
+  appearance: none;
+  border: none;
+  background: none;
+  cursor: pointer;
+  margin-top: 14px;
+  padding: 6px;
+  font: inherit;
+  font-size: 13px;
+  color: rgba(231, 222, 253, 0.6);
+  text-decoration: underline;
+}
+
+.go-adfree:hover {
+  color: #efe9ff;
+}
+
+.go-adfree.hidden {
+  display: none;
+}
+
+.adfree-sub {
+  margin: 0 0 18px;
+  font-size: 15px;
+  opacity: 0.85;
+}
+
+.adfree .btn-primary {
+  display: block;
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.adfree .btn-ghost {
+  display: block;
+  width: 100%;
+}
+
+.adfree-note {
+  margin: 14px 0 0;
+  font-size: 13px;
+  min-height: 16px;
+}
+
 .kg-copy {
   margin-top: 12px;
 }

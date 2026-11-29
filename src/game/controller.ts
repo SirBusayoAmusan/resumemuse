@@ -12,6 +12,7 @@ import { createGameOverOverlay, type GameOverOverlay } from '../ui/gameover';
 import { createKeepGoingOverlay, type KeepGoingOverlay } from '../ui/keepgoing';
 import { createSettings, type SettingsUI } from '../ui/settings';
 import { createConsent, type Consent } from '../ui/consent';
+import type { AdFreeUI } from '../monetization/adfreeUI';
 import { frameCups } from '../render/camera';
 import { CUP, CupsView } from '../render/cups';
 import { Mascot } from '../render/mascot';
@@ -73,6 +74,7 @@ export class GameController {
   private decisionStartMs = 0;
   private activeRound: ShuffleRound | null = null;
   private replayUsedThisRound = false;
+  private adFreeUI: AdFreeUI | null = null;
 
   constructor(
     container: HTMLElement,
@@ -100,6 +102,10 @@ export class GameController {
         return ok;
       },
       onSecondChance: () => this.runRewarded('second_chance'),
+      onRemoveAds: (info) => {
+        track('adfree_cta_click', { round: info.round });
+        this.adFreeUI?.open();
+      },
     });
     this.keepGoingOverlay = createKeepGoingOverlay(container, {
       onCopy: async () => {
@@ -123,6 +129,14 @@ export class GameController {
       analytics.setConsentRequired(false);
     }
     this.consent = createConsent(container);
+
+    // Ad-free unlock UI — WEB BUILD ONLY. The compile-time `__BUILD_TARGET__`
+    // guard means the portal bundle never includes any purchase code.
+    if (__BUILD_TARGET__ === 'web') {
+      void import('../monetization/adfreeUI').then((m) => {
+        if (!this.disposed) this.adFreeUI = m.createAdFreeUI(container, { onPurchased: () => undefined });
+      });
+    }
 
     // Opt-in slow-motion replay (rewarded). Placed low so it is hard to tap by
     // accident near the cups (Section 6.3).
@@ -193,6 +207,10 @@ export class GameController {
         if (offerSecondChance) {
           track('rewarded_offered', { reward: 'second_chance', round });
         }
+        const offerAdFree = __BUILD_TARGET__ === 'web' && !this.adProvider.isAdFree();
+        if (offerAdFree) {
+          track('adfree_cta_view', { round });
+        }
         this.mascot.setState('encouraging');
         const shownAt = performance.now();
         const result = await this.gameover.show({
@@ -204,6 +222,7 @@ export class GameController {
           url: this.shuffleUrl(round),
           nearMiss: this.state.lastGuess?.nearMiss ?? false,
           offerSecondChance,
+          offerAdFree,
         });
         if (this.disposed) return;
 
@@ -486,6 +505,7 @@ export class GameController {
     this.keepGoingOverlay.dispose();
     this.settings.dispose();
     this.consent.dispose();
+    this.adFreeUI?.dispose();
     this.replayBtn.remove();
     this.synth.dispose();
     this.mascot.dispose();

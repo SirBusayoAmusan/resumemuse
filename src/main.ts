@@ -98,6 +98,12 @@ function boot(): void {
     return;
   }
 
+  // Web build only: re-confirm a stored ad-free entitlement with the server.
+  // Compile-time guarded, so no purchase code reaches the portal bundle.
+  if (__BUILD_TARGET__ === 'web') {
+    void import('./monetization/purchase').then((m) => m.verifyEntitlement());
+  }
+
   emitBootAnalytics();
   const controller = new GameController(app, readUrlOptions());
   controller.start();
